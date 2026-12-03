@@ -19,6 +19,7 @@ import apiClient, { EditCancelledError } from '../api/client';
 import AddIngredientModal from '../components/AddIngredientModal';
 import { Divider, Sprig } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, Chip } from '../components/ui';
+import { normalizeTag, tagsOf } from '../utils/categories';
 import { useTheme } from '../context/ThemeContext';
 import { describeError, showAlert } from '../utils/dialogs';
 
@@ -32,7 +33,8 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	const isEditing = !!recipeId;
 
 	const [title, setTitle] = useState('');
-	const [category, setCategory] = useState('');
+	const [categories, setCategories] = useState([]);
+	const [categoryInput, setCategoryInput] = useState('');
 	const [knownCategories, setKnownCategories] = useState([]);
 	const [ingredients, setIngredients] = useState([]);
 	const [steps, setSteps] = useState([{ header: '', description: '' }]);
@@ -61,7 +63,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 			try {
 				const { data: recipe } = await apiClient.get(`/recipes/${recipeId}`);
 				setTitle(recipe.title);
-				setCategory(recipe.category || '');
+				setCategories(tagsOf(recipe).map(normalizeTag));
 				setImageUri(recipe.cover_image_url || null);
 				setIngredients(recipe.ingredients || []);
 				setSteps(recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]);
@@ -116,9 +118,11 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				}
 			}
 
+			const allTags = [...new Set([...categories, normalizeTag(categoryInput)].filter(Boolean))];
 			const recipeData = {
 				title: title.trim(),
-				category: category.trim(),
+				categories: allTags,
+				category: allTags[0] || '',
 				cover_image_url: finalImageUrl,
 				ingredients,
 				steps: steps.filter((s) => s.header?.trim() || s.description?.trim()),
@@ -139,6 +143,29 @@ const RecipeFormScreen = ({ route, navigation }) => {
 			setSaving(false);
 		}
 	};
+
+	const addTag = (text) => {
+		const tag = normalizeTag(text);
+		if (tag && !categories.includes(tag)) setCategories([...categories, tag]);
+		setCategoryInput('');
+	};
+	const removeTag = (tag) => setCategories(categories.filter((t) => t !== tag));
+	// A comma ends a tag, so several can be typed in one go.
+	const onCategoryInput = (text) => {
+		if (/[,،]/.test(text)) {
+			const parts = text.split(/[,،]/);
+			const rest = parts.pop();
+			const added = parts.map(normalizeTag).filter((t) => t && !categories.includes(t));
+			if (added.length) setCategories([...categories, ...new Set(added)]);
+			setCategoryInput(rest);
+		} else {
+			setCategoryInput(text);
+		}
+	};
+	const typed = normalizeTag(categoryInput);
+	const knownTags = [...new Set(knownCategories.map(normalizeTag))];
+	const tagSuggestions = knownTags.filter((c) => !categories.includes(c) && (!typed || c.includes(typed)));
+	const newTag = typed && !knownTags.includes(typed) && !categories.includes(typed) ? typed : '';
 
 	const updateIngredient = (index, value) =>
 		setIngredients(ingredients.map((ing, i) => (i === index ? { ...ing, amount: value } : ing)));
@@ -200,20 +227,39 @@ const RecipeFormScreen = ({ route, navigation }) => {
 						placeholderTextColor={colors.muted}
 					/>
 
-					<Text style={styles.label}>Կատեգորիա</Text>
+					<Text style={styles.label}>Կատեգորիաներ</Text>
+					{categories.length > 0 ? (
+						<View style={styles.tagRow}>
+							{categories.map((tag) => (
+								<Pressable
+									key={tag}
+									onPress={() => removeTag(tag)}
+									accessibilityRole='button'
+									accessibilityLabel={`Հեռացնել «${tag}» կատեգորիան`}
+									style={styles.tag}>
+									<Text style={styles.tagText}>{tag}</Text>
+									<MaterialCommunityIcons name='close' size={15} color={colors.onPrimary} />
+								</Pressable>
+							))}
+						</View>
+					) : null}
 					<TextInput
 						style={styles.input}
-						value={category}
-						onChangeText={setCategory}
-						placeholder='նախաճաշ, ապուր, քաղցր…'
+						value={categoryInput}
+						onChangeText={onCategoryInput}
+						onSubmitEditing={() => addTag(categoryInput)}
+						blurOnSubmit={false}
+						returnKeyType='done'
+						placeholder={categories.length ? 'Եւս մէկը…' : 'Գրիր կամ ընտրիր՝ նախաճաշ, ապուր, քաղցր…'}
 						placeholderTextColor={colors.muted}
 					/>
-					{knownCategories.length > 0 ? (
-						<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
-							{knownCategories.map((c) => (
-								<Chip key={c} label={c.toLowerCase()} selected={category === c} onPress={() => setCategory(c)} />
+					{tagSuggestions.length > 0 || newTag ? (
+						<View style={[styles.tagRow, { marginTop: 8 }]}>
+							{tagSuggestions.map((c) => (
+								<Chip key={c} label={c} onPress={() => addTag(c)} />
 							))}
-						</ScrollView>
+							{newTag ? <Chip label={`+ «${newTag}» (նոր)`} selected onPress={() => addTag(newTag)} /> : null}
+						</View>
 					) : null}
 
 					<Divider color={colors.gold} style={styles.divider} />
@@ -375,6 +421,18 @@ const getStyles = (colors, fonts) =>
 			fontWeight: '600',
 			fontFamily: fonts.display,
 		},
+		tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+		tag: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: 6,
+			paddingLeft: 14,
+			paddingRight: 10,
+			paddingVertical: 7,
+			borderRadius: 999,
+			backgroundColor: colors.primary,
+		},
+		tagText: { color: colors.onPrimary, fontSize: 15, fontFamily: fonts.body },
 		hint: { color: colors.muted, fontSize: 13, textAlign: 'center', fontFamily: fonts.body },
 		hint: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 10, fontFamily: fonts.body },
 		label: { color: colors.muted, fontSize: 14, marginBottom: 6, marginTop: 6, fontFamily: fonts.body },

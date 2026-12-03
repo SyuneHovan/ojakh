@@ -17,6 +17,7 @@ import apiClient from '../api/client';
 import { Divider, Dragonfly, Tape, TornEdge } from '../components/ornaments';
 import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, Chip, FloatingButton, RecipeCover } from '../components/ui';
+import { normalizeTag, tagsOf } from '../utils/categories';
 import { useTheme } from '../context/ThemeContext';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -73,7 +74,7 @@ const RecipeListScreen = ({ route }) => {
 		return allRecipes.filter(
 			(recipe) =>
 				(!term || recipe.title.toLowerCase().includes(term)) &&
-				(!selectedCategory || recipe.category === selectedCategory)
+				(!selectedCategory || tagsOf(recipe).map(normalizeTag).includes(normalizeTag(selectedCategory)))
 		);
 	}, [allRecipes, searchTerm, selectedCategory]);
 
@@ -99,7 +100,7 @@ const RecipeListScreen = ({ route }) => {
 				<View style={styles.cardText}>
 					<Text style={styles.cardNumber} numberOfLines={1}>
 						№ {pad(index + 1)}
-						{item.category ? `  ·  ${item.category}` : ''}
+						{tagsOf(item).length ? `  ·  ${tagsOf(item).join(', ')}` : ''}
 					</Text>
 					<Text style={styles.cardTitle} numberOfLines={2}>
 						{item.title}

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient, { EditCancelledError } from '../api/client';
 import { Divider, Sparkle, Sprig, Tape, TornEdge } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
+import { tagsOf } from '../utils/categories';
 import { useTheme } from '../context/ThemeContext';
 import { confirmAction, describeError, showAlert } from '../utils/dialogs';
 
@@ -129,7 +130,7 @@ const RecipeViewScreen = ({ route, navigation }) => {
 
 				<View style={styles.titleBlock}>
 					<Text style={styles.eyebrow}>
-						{recipe.category || 'բաղադրատոմս'}
+						{tagsOf(recipe).join('  ·  ') || 'բաղադրատոմս'}
 					</Text>
 					<Text accessibilityRole='header' style={styles.title}>
 						{recipe.title}
@@ -318,7 +319,7 @@ const getStyles = (colors, fonts) =>
 		noteBullet: { color: colors.tintLine, fontSize: 12, lineHeight: 24 },
 		heroEdge: { position: 'absolute', bottom: -1, left: 0, right: 0 },
 		titleBlock: { paddingHorizontal: 22, paddingTop: 8, alignItems: 'center' },
-		eyebrow: { color: colors.muted, fontSize: 15, fontFamily: fonts.body },
+		eyebrow: { color: colors.muted, fontSize: 15, fontFamily: fonts.body, textAlign: 'center' },
 		title: {
 			color: colors.text,
 			fontSize: 32,
