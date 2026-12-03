@@ -3,19 +3,56 @@
 // Everything is a thin stroke so it reads like ink in a field journal.
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
-// Wavy, torn-paper edge. Put it under a coloured block, filled with the
-// colour of what comes next, so the block looks torn along the bottom.
-export const WaveEdge = ({ color, height = 22, style }) => (
+// Torn paper edge. `from` is the colour above the tear, `to` the colour
+// below it. A thin lighter `fringe` shows the paper fibres along the tear.
+// The jagged line is fixed (seeded), so it looks the same on every render.
+function jagged(seed, base, amp, step = 6, width = 400) {
+  let x = 0;
+  let s = seed;
+  const rand = () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+  let d = `M0 ${base}`;
+  while (x < width) {
+    x = Math.min(width, x + step * (0.6 + rand() * 0.8));
+    const y = base + (rand() - 0.5) * amp * 2 + Math.sin(x / 37) * amp * 0.6;
+    d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return d;
+}
+
+const TORN = {
+  fringe: jagged(7, 7, 2.6) + ' L400 18 L0 18 Z',
+  paper: jagged(19, 9.5, 2.4, 5) + ' L400 18 L0 18 Z',
+};
+
+export const TornEdge = ({ from = 'transparent', to, fringe, height = 16, flip = false, style }) => (
   <Svg
     width='100%'
     height={height}
-    viewBox='0 0 400 22'
+    viewBox='0 0 400 18'
     preserveAspectRatio='none'
-    style={style}
+    style={[{ backgroundColor: from }, flip ? { transform: [{ scaleY: -1 }] } : null, style]}
+    pointerEvents='none'>
+    {fringe ? <Path d={TORN.fringe} fill={fringe} /> : null}
+    <Path d={TORN.paper} fill={to} />
+  </Svg>
+);
+
+// A strip of paper tape, for pinning photos and notes.
+export const Tape = ({ color, width = 54, rotate = -6, style }) => (
+  <Svg
+    width={width}
+    height={18}
+    viewBox='0 0 54 18'
+    preserveAspectRatio='none'
+    style={[{ transform: [{ rotate: `${rotate}deg` }] }, style]}
     pointerEvents='none'>
     <Path
-      d='M0 9 C22 3 38 14 62 10 C88 6 104 1 130 7 C156 13 170 15 196 9 C222 3 240 2 262 8 C286 14 304 15 328 9 C350 4 372 3 400 8 L400 22 L0 22 Z'
+      d='M1 3 L4 1 L8 3 L13 1 L19 2.5 L26 1 L33 2.5 L40 1 L46 3 L50 1 L53 3 L52 9 L53 15 L49 17 L44 15.5 L38 17 L31 15.5 L24 17 L17 15.5 L11 17 L5 15.5 L1 17 L2 10 Z'
       fill={color}
+      opacity={0.85}
     />
   </Svg>
 );

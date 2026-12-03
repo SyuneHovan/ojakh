@@ -348,7 +348,7 @@ const getStyles = (colors, fonts) =>
 		divider: { alignSelf: 'center', marginVertical: 22 },
 		sectionTitle: {
 			color: colors.text,
-			fontSize: 28,
+			fontSize: 24,
 			fontWeight: '600',
 			marginBottom: 12,
 			fontFamily: fonts.display,

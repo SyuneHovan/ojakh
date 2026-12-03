@@ -1,58 +1,56 @@
-// The teal journal header with line art and a torn-paper bottom edge.
+// The teal journal header: line art, and a torn paper edge at the bottom.
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
-import { Dragonfly, Fern, Sparkle, WaveEdge } from './ornaments';
+import { Dragonfly, Sparkle, Sprig, TornEdge } from './ornaments';
 import { ThemeToggle } from './ui';
 
-const PageHeader = ({ eyebrow, title, subtitle, children, compact = false }) => {
+const PageHeader = ({ eyebrow, title, subtitle, compact = false }) => {
   const { colors, fonts } = useTheme();
   const insets = useSafeAreaInsets();
-  const top = Math.max(insets.top, Platform.OS === 'web' ? 12 : 8);
+  const top = Math.max(insets.top, Platform.OS === 'web' ? 10 : 6);
 
   return (
     <View>
-      <View style={[styles.band, { backgroundColor: colors.band, paddingTop: top + 8 }]}>
-        <Fern color={colors.onBandMuted} size={compact ? 70 : 96} style={styles.fern} />
-        <Dragonfly color={colors.bandGold} size={compact ? 48 : 64} style={styles.dragonfly} />
-        <Sparkle color={colors.bandGold} size={10} style={styles.sparkleA} />
-        <Sparkle color={colors.bandGold} size={7} style={styles.sparkleB} />
+      <View style={[styles.band, { backgroundColor: colors.band, paddingTop: top + 6 }]}>
+        <Sprig color={colors.onBandMuted} size={compact ? 58 : 76} flip style={styles.sprig} />
+        <Dragonfly color={colors.bandGold} size={compact ? 44 : 56} style={styles.dragonfly} />
+        <Sparkle color={colors.bandGold} size={9} style={styles.sparkle} />
 
         <View style={styles.topRow}>
-          <Text style={[styles.eyebrow, { color: colors.onBandMuted, fontFamily: fonts.body }]}>{eyebrow}</Text>
+          <Text numberOfLines={1} style={[styles.eyebrow, { color: colors.onBandMuted, fontFamily: fonts.body }]}>
+            {eyebrow}
+          </Text>
           <ThemeToggle color={colors.onBand} />
         </View>
         <Text
           accessibilityRole='header'
-          style={[
-            styles.title,
-            compact && styles.titleCompact,
-            { color: colors.onBand, fontFamily: fonts.display },
-          ]}>
+          numberOfLines={2}
+          style={[styles.title, compact && styles.titleCompact, { color: colors.onBand, fontFamily: fonts.display }]}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.subtitle, { color: colors.onBandMuted, fontFamily: fonts.body }]}>{subtitle}</Text>
+          <Text numberOfLines={2} style={[styles.subtitle, { color: colors.onBandMuted, fontFamily: fonts.body }]}>
+            {subtitle}
+          </Text>
         ) : null}
-        {children}
       </View>
-      <WaveEdge color={colors.background} style={[styles.edge, { backgroundColor: colors.band }]} />
+      <TornEdge from={colors.band} to={colors.background} fringe={colors.fringe} height={14} style={styles.edge} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  band: { paddingHorizontal: 20, paddingBottom: 18, overflow: 'hidden' },
+  band: { paddingHorizontal: 20, paddingBottom: 14, overflow: 'hidden' },
   edge: { marginTop: -1 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  eyebrow: { fontSize: 13, letterSpacing: 1 },
-  title: { fontSize: 48, lineHeight: 56, fontWeight: '600', marginTop: 6 },
-  titleCompact: { fontSize: 36, lineHeight: 44 },
-  subtitle: { fontSize: 15, lineHeight: 22, marginTop: 2, maxWidth: 260 },
-  fern: { position: 'absolute', right: 18, bottom: -6, opacity: 0.55 },
-  dragonfly: { position: 'absolute', right: 70, top: 46, transform: [{ rotate: '-24deg' }] },
-  sparkleA: { position: 'absolute', right: 150, top: 40 },
-  sparkleB: { position: 'absolute', right: 40, top: 110 },
+  eyebrow: { fontSize: 14, flexShrink: 1 },
+  title: { fontSize: 40, lineHeight: 48, fontWeight: '600', marginTop: 2, maxWidth: '72%' },
+  titleCompact: { fontSize: 30, lineHeight: 38 },
+  subtitle: { fontSize: 15, lineHeight: 21, marginTop: 2, maxWidth: '68%' },
+  sprig: { position: 'absolute', right: 6, bottom: 0, opacity: 0.7 },
+  dragonfly: { position: 'absolute', right: 74, top: 44, transform: [{ rotate: '-20deg' }] },
+  sparkle: { position: 'absolute', right: 150, top: 52 },
 });
 
 export default PageHeader;

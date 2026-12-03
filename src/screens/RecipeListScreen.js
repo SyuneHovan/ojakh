@@ -14,7 +14,7 @@ import {
 	View,
 } from 'react-native';
 import apiClient from '../api/client';
-import { Divider, Dragonfly } from '../components/ornaments';
+import { Divider, Dragonfly, Tape, TornEdge } from '../components/ornaments';
 import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, Chip, FloatingButton, RecipeCover } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
@@ -82,32 +82,43 @@ const RecipeListScreen = ({ route }) => {
 		setSelectedCategory('');
 	};
 
+	// Each card is a scrap of paper: a taped photo and a torn bottom edge,
+	// tilted very slightly, alternating left and right.
 	const renderRecipeItem = ({ item, index }) => (
 		<Pressable
-			style={({ pressed }) => [styles.card, { opacity: pressed ? 0.85 : 1 }]}
+			style={({ pressed }) => [
+				styles.cardWrap,
+				{ transform: [{ rotate: index % 2 ? '0.6deg' : '-0.6deg' }], opacity: pressed ? 0.85 : 1 },
+			]}
 			onPress={() => navigation.navigate('RecipeView', { recipeId: item.id })}
 			accessibilityRole='button'
 			accessibilityLabel={item.title}>
-			<RecipeCover uri={item.cover_image_url} category={item.category} height={118} />
-			<View style={styles.cardText}>
-				<Text style={styles.cardNumber}>№ {pad(index + 1)}</Text>
-				<Text style={styles.cardTitle} numberOfLines={2}>
-					{item.title}
-				</Text>
-				{item.category ? <Text style={styles.cardCategory}>{item.category}</Text> : null}
-				{pantryMatch && item.match_count ? (
-					<Text style={styles.cardMatch}>
-						{item.match_count} բաղադրիչ ունես
+			<View style={styles.card}>
+				<RecipeCover uri={item.cover_image_url} category={item.category} height={112} radius={3} />
+				<Tape color={colors.tape} rotate={index % 2 ? 5 : -5} style={styles.tape} />
+				<View style={styles.cardText}>
+					<Text style={styles.cardNumber} numberOfLines={1}>
+						№ {pad(index + 1)}
+						{item.category ? `  ·  ${item.category}` : ''}
 					</Text>
-				) : null}
+					<Text style={styles.cardTitle} numberOfLines={2}>
+						{item.title}
+					</Text>
+					{pantryMatch && item.match_count ? (
+						<Text style={styles.cardMatch} numberOfLines={1}>
+							{item.match_count} բաղադրիչ ունես
+						</Text>
+					) : null}
+				</View>
 			</View>
+			<TornEdge to={colors.background} from={colors.surface} height={10} />
 		</Pressable>
 	);
 
 	const header = (
 		<View>
 			<PageHeader
-				eyebrow='ԽՈՀԱՆՈՑԱՅԻՆ ՕՐԱԳԻՐ'
+				eyebrow='խոհանոցային օրագիր'
 				title='Օջախ'
 				subtitle='Տան համերը՝ մէկ տեղում'
 			/>
@@ -230,26 +241,27 @@ const getStyles = (colors, fonts) =>
 		pantryText: { color: colors.text, fontSize: 15, lineHeight: 22, fontFamily: fonts.body },
 		pantryClear: { color: colors.primary, fontSize: 15, fontWeight: '600', fontFamily: fonts.body },
 		divider: { alignSelf: 'center', marginBottom: 10 },
-		row: { paddingHorizontal: 10 },
+		row: { paddingHorizontal: 9 },
+		cardWrap: { flex: 1, maxWidth: '50%', marginHorizontal: 7, marginVertical: 9 },
 		card: {
-			flex: 1,
-			maxWidth: '50%',
-			margin: 6,
-			padding: 6,
-			borderRadius: 22,
+			padding: 7,
+			paddingBottom: 4,
+			borderTopLeftRadius: 4,
+			borderTopRightRadius: 4,
 			backgroundColor: colors.surface,
 		},
-		cardText: { paddingHorizontal: 6, paddingTop: 8, paddingBottom: 6 },
-		cardNumber: { color: colors.muted, fontSize: 12, letterSpacing: 1, fontFamily: fonts.body },
+		tape: { position: 'absolute', top: -2, alignSelf: 'center' },
+		cardText: { paddingHorizontal: 4, paddingTop: 8 },
+		cardNumber: { color: colors.muted, fontSize: 12, fontFamily: fonts.body },
 		cardTitle: {
 			color: colors.text,
-			fontSize: 20,
-			lineHeight: 25,
+			fontSize: 17,
+			lineHeight: 22,
 			fontWeight: '600',
-			marginTop: 2,
+			marginTop: 3,
+			minHeight: 44,
 			fontFamily: fonts.display,
 		},
-		cardCategory: { color: colors.muted, fontSize: 14, marginTop: 2, fontFamily: fonts.body },
 		cardMatch: { color: colors.primary, fontSize: 13, marginTop: 4, fontWeight: '500', fontFamily: fonts.body },
 		empty: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 30, gap: 8 },
 		emptyTitle: {

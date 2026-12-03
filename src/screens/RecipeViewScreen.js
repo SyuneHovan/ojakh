@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient, { EditCancelledError } from '../api/client';
-import { Divider, Sparkle, Sprig, WaveEdge } from '../components/ornaments';
+import { Divider, Sparkle, Sprig, TornEdge } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
 import { confirmAction, describeError, showAlert } from '../utils/dialogs';
@@ -121,12 +121,12 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						height={Platform.OS === 'web' ? 300 : 270}
 						radius={0}
 					/>
-					<WaveEdge color={colors.background} style={styles.heroEdge} />
+					<TornEdge to={colors.background} fringe={colors.fringe} height={16} style={styles.heroEdge} />
 				</View>
 
 				<View style={styles.titleBlock}>
 					<Text style={styles.eyebrow}>
-						{recipe.category ? recipe.category.toUpperCase() : 'ԲԱՂԱԴՐԱՏՈՄՍ'}
+						{recipe.category || 'բաղադրատոմս'}
 					</Text>
 					<Text accessibilityRole='header' style={styles.title}>
 						{recipe.title}
@@ -189,7 +189,7 @@ const RecipeViewScreen = ({ route, navigation }) => {
 				</View>
 
 				<View style={[styles.stepsBand, { backgroundColor: colors.olive }]}>
-					<WaveEdge color={colors.olive} style={styles.bandTop} />
+					<TornEdge from={colors.background} to={colors.olive} fringe={colors.fringe} height={14} style={styles.bandTop} />
 					<Sprig color={colors.bandGold} size={54} style={styles.bandSprig} />
 					<Sparkle color={colors.bandGold} size={10} style={styles.bandSparkle} />
 					<Text style={[styles.sectionTitle, { color: colors.onOlive }]}>Պատրաստում</Text>
@@ -224,7 +224,7 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						})
 					)}
 				</View>
-				<WaveEdge color={colors.background} style={{ backgroundColor: colors.olive, marginTop: -1 }} />
+				<TornEdge from={colors.olive} to={colors.background} fringe={colors.fringe} height={14} style={{ marginTop: -1 }} />
 			</ScrollView>
 			{backButton}
 		</View>
@@ -248,16 +248,11 @@ const getStyles = (colors, fonts) =>
 		},
 		heroEdge: { position: 'absolute', bottom: -1, left: 0, right: 0 },
 		titleBlock: { paddingHorizontal: 22, paddingTop: 8, alignItems: 'center' },
-		eyebrow: {
-			color: colors.muted,
-			fontSize: 13,
-			letterSpacing: 2,
-			fontFamily: fonts.body,
-		},
+		eyebrow: { color: colors.muted, fontSize: 15, fontFamily: fonts.body },
 		title: {
 			color: colors.text,
-			fontSize: 40,
-			lineHeight: 46,
+			fontSize: 32,
+			lineHeight: 40,
 			fontWeight: '600',
 			textAlign: 'center',
 			marginTop: 4,
@@ -269,7 +264,7 @@ const getStyles = (colors, fonts) =>
 		sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },
 		sectionTitle: {
 			color: colors.text,
-			fontSize: 28,
+			fontSize: 24,
 			fontWeight: '600',
 			marginBottom: 12,
 			fontFamily: fonts.display,
@@ -287,17 +282,17 @@ const getStyles = (colors, fonts) =>
 		ingredientText: { flex: 1, color: colors.text, fontSize: 17, lineHeight: 24, fontFamily: fonts.body },
 		amount: { color: colors.primary, fontWeight: '600' },
 		done: { textDecorationLine: 'line-through', color: colors.muted },
-		stepsBand: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 26, position: 'relative' },
-		bandTop: { position: 'absolute', top: -21, left: 0, right: 0 },
+		stepsBand: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 22, marginTop: 12, position: 'relative' },
+		bandTop: { position: 'absolute', top: -13, left: 0, right: 0 },
 		bandSprig: { position: 'absolute', right: 14, top: 8, opacity: 0.8 },
 		bandSparkle: { position: 'absolute', right: 80, top: 22 },
 		step: { flexDirection: 'row', gap: 14, paddingVertical: 12, alignItems: 'flex-start' },
 		stepNumber: {
 			color: colors.bandGold,
-			fontSize: 34,
-			lineHeight: 38,
+			fontSize: 28,
+			lineHeight: 34,
 			fontWeight: '600',
-			minWidth: 46,
+			minWidth: 40,
 			fontFamily: fonts.display,
 		},
 		stepHeader: {

@@ -107,7 +107,7 @@ export const Button = ({ label, onPress, kind = 'primary', icon, disabled, style
 };
 
 // Bottom space so lists clear the tab bar and the floating button.
-export const BOTTOM_SPACE = 190;
+export const BOTTOM_SPACE = 180;
 
 const styles = StyleSheet.create({
   chip: {
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 16,
-    bottom: 112,
+    bottom: 100,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

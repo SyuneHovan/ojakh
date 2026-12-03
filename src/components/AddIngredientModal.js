@@ -107,7 +107,7 @@ const getStyles = (colors, fonts) =>
       paddingTop: 16,
       paddingBottom: 6,
     },
-    title: { color: colors.text, fontSize: 28, fontWeight: '600', fontFamily: fonts.display },
+    title: { color: colors.text, fontSize: 24, fontWeight: '600', fontFamily: fonts.display },
     searchWrap: {
       flexDirection: 'row',
       alignItems: 'center',

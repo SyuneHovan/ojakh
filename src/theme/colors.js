@@ -26,6 +26,8 @@ export const lightTheme = {
   overlay: 'rgba(30, 28, 22, 0.55)',
   tints: ['#E6CF9C', '#CBD3A7', '#E4B9A2', '#BCD2CB', '#D3C4D8'],
   tintLine: '#2A2721',
+  fringe: '#FCF8EF', // paper fibres along torn edges
+  tape: '#DDC48A',
 };
 
 export const darkTheme = {
@@ -50,6 +52,8 @@ export const darkTheme = {
   overlay: 'rgba(0, 0, 0, 0.6)',
   tints: ['#4A4330', '#3C4430', '#4D3A30', '#2F4440', '#3E3646'],
   tintLine: '#D8B263',
+  fringe: '#45473A',
+  tape: '#8C7A4E',
 };
 
 // The same category always gets the same tint.

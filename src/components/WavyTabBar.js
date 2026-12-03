@@ -1,50 +1,39 @@
 /** @format */
 
-import {
-	Dimensions,
-	StyleSheet,
-	Text,
-	TouchableOpacity,
-	View,
-} from 'react-native';
+// Bottom navigation: a teal paper strip with a torn top edge.
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../context/ThemeContext';
 import PantryIcon from './icons/PantryIcon';
 import RecipeIcon from './icons/RecipeIcon';
-import TabBarWaveSvg from './TabBarWaveSvg';
-
-const { width } = Dimensions.get('window');
+import { TornEdge } from './ornaments';
 
 const LABELS = { Recipes: 'Բաղադրատոմսեր', 'My Pantry': 'Մառան' };
 
-const WavyTabBar = ({ state, descriptors, navigation }) => {
+// Height of the bar without the safe area, used to keep content clear of it.
+export const TAB_BAR_HEIGHT = 74;
+
+const WavyTabBar = ({ state, navigation }) => {
 	const { colors, fonts } = useTheme();
-	const styles = getStyles(colors);
+	const insets = useSafeAreaInsets();
 
 	return (
-		<View style={styles.container}  pointerEvents="box-none">
-			<View style={{ width: width+1, height: 175 }} pointerEvents="none">
-        <TabBarWaveSvg width={width+1} height={175} color={colors.band}/>
-			</View>
-
-			<View style={styles.tabContainer}>
+		<View style={styles.container} pointerEvents='box-none'>
+			<TornEdge to={colors.band} fringe={colors.fringe} height={12} />
+			<View
+				style={[
+					styles.bar,
+					{ backgroundColor: colors.band, paddingBottom: Math.max(insets.bottom, 8) },
+				]}>
 				{state.routes.map((route, index) => {
-					const { options } = descriptors[route.key];
 					const isFocused = state.index === index;
-
-					const onPress = () => {
-						const event = navigation.emit({
-							type: 'tabPress',
-							target: route.key,
-							canPreventDefault: true,
-						});
-
-						if (!isFocused && !event.defaultPrevented) {
-							navigation.navigate(route.name);
-						}
-					};
-
 					const label = LABELS[route.name] || route.name;
 					const tint = isFocused ? colors.onBand : colors.onBandMuted;
+
+					const onPress = () => {
+						const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+						if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
+					};
 
 					return (
 						<TouchableOpacity
@@ -53,25 +42,21 @@ const WavyTabBar = ({ state, descriptors, navigation }) => {
 							accessibilityRole='tab'
 							accessibilityState={{ selected: isFocused }}
 							accessibilityLabel={label}
-							style={styles.tabButton}>
+							style={styles.tab}>
 							{route.name === 'Recipes' ? (
-								<RecipeIcon color={tint} />
+								<RecipeIcon color={tint} size={26} />
 							) : (
-								<PantryIcon color={tint} />
+								<PantryIcon color={tint} size={26} />
 							)}
 							<Text
+								numberOfLines={1}
 								style={[
-									styles.tabLabel,
+									styles.label,
 									{ color: tint, fontFamily: fonts.body, fontWeight: isFocused ? '600' : '400' },
 								]}>
 								{label}
 							</Text>
-							<View
-								style={[
-									styles.dot,
-									{ backgroundColor: isFocused ? colors.bandGold : 'transparent' },
-								]}
-							/>
+							<View style={[styles.dot, { backgroundColor: isFocused ? colors.bandGold : 'transparent' }]} />
 						</TouchableOpacity>
 					);
 				})}
@@ -80,31 +65,12 @@ const WavyTabBar = ({ state, descriptors, navigation }) => {
 	);
 };
 
-const getStyles = (colors) =>
-	StyleSheet.create({
-		container: {
-			position: 'absolute',
-			bottom: -25,
-			width: '100%',
-			zIndex: 8
-		},
-		tabContainer: {
-			flexDirection: 'row',
-			position: 'absolute',
-			bottom: 40,
-			width: '100%',
-			height: 80, // Standard tab bar height
-			justifyContent: 'space-around',
-			alignItems: 'center',
-		},
-		tabButton: {
-			alignItems: 'center',
-		},
-		tabLabel: {
-			marginTop: 4,
-			fontSize: 13,
-		},
-		dot: { width: 5, height: 5, borderRadius: 3, marginTop: 4 },
-	});
+const styles = StyleSheet.create({
+	container: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 8 },
+	bar: { flexDirection: 'row', paddingTop: 4 },
+	tab: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+	label: { fontSize: 13, marginTop: 2 },
+	dot: { width: 5, height: 5, borderRadius: 3, marginTop: 3 },
+});
 
 export default WavyTabBar;

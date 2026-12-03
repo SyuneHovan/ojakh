@@ -1,6 +1,6 @@
 // Typography.
-// Headings: Noto Serif Armenian, condensed and semibold, for the tall
-// old-book feel of the references. Body: Noto Sans Armenian.
+// Headings: Noto Serif Armenian at its normal, balanced width (semibold),
+// for the old-book feel of the references. Body: Noto Sans Armenian.
 // Both are loaded from Google Fonts on the web (see loadWebFonts).
 // On phones the system font is used until the fonts are bundled with expo-font.
 import { Platform } from 'react-native';
@@ -14,7 +14,7 @@ export const fonts = {
 
 const FONT_CSS =
   'https://fonts.googleapis.com/css2' +
-  '?family=Noto+Serif+Armenian:wdth,wght@75,500;75,600;75,700' +
+  '?family=Noto+Serif+Armenian:wght@500;600;700' +
   '&family=Noto+Sans+Armenian:wght@400;500;600' +
   '&display=swap';
 

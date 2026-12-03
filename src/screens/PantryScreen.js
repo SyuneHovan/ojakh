@@ -60,9 +60,9 @@ const PantryScreen = ({ navigation }) => {
 		<View>
 			<PageHeader
 				compact
-				eyebrow='ԻՄ ՄԱՌԱՆԸ'
+				eyebrow='իմ մառանը'
 				title='Ի՞նչ ունես տանը'
-				subtitle='Նշիր բաղադրիչները, ու կը գտնենք՝ ինչ կարելի է եփել'
+				subtitle='Նշիր՝ ինչ ունես, ու կը գտնենք՝ ինչ եփել'
 			/>
 			<View style={styles.searchWrap}>
 				<MaterialCommunityIcons name='magnify' size={22} color={colors.muted} />
