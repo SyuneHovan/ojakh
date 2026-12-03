@@ -368,16 +368,20 @@ const RecipeFormScreen = ({ route, navigation }) => {
 					))}
 					<Button label='Աւելացնել նշում' icon='plus' kind='secondary' onPress={addNote} style={styles.addButton} />
 
-					<Button
-						label={saving ? 'Պահուում է…' : isEditing ? 'Պահել փոփոխութիւնները' : 'Պահել բաղադրատոմսը'}
-						icon='check'
-						onPress={handleSaveRecipe}
-						disabled={saving}
-						style={styles.saveButton}
-					/>
-					<Button label='Չեղարկել' kind='ghost' onPress={() => navigation.goBack()} />
+					<Button label='Չեղարկել' kind='ghost' onPress={() => navigation.goBack()} style={styles.cancelButton} />
 				</ScrollView>
 			</KeyboardAvoidingView>
+
+			{/* Always visible at the top, so saving never needs a scroll to the end. */}
+			<View style={styles.saveFloat} pointerEvents='box-none'>
+				<Button
+					label={saving ? 'Պահուում է…' : 'Պահել'}
+					icon='check'
+					onPress={handleSaveRecipe}
+					disabled={saving}
+					style={styles.saveButton}
+				/>
+			</View>
 
 			<AddIngredientModal
 				visible={isModalVisible}
@@ -392,7 +396,7 @@ const getStyles = (colors, fonts) =>
 	StyleSheet.create({
 		screen: { flex: 1, backgroundColor: colors.background },
 		center: { alignItems: 'center', justifyContent: 'center' },
-		content: { padding: 18, paddingBottom: BOTTOM_SPACE },
+		content: { padding: 18, paddingTop: 70, paddingBottom: BOTTOM_SPACE },
 		imagePicker: {
 			height: 200,
 			borderRadius: 22,
@@ -487,7 +491,16 @@ const getStyles = (colors, fonts) =>
 			marginBottom: 8,
 		},
 		stepNumber: { color: colors.gold, fontSize: 28, fontWeight: '600', fontFamily: fonts.display },
-		saveButton: { marginTop: 30, marginBottom: 8 },
+		saveFloat: { position: 'absolute', top: 10, right: 14, zIndex: 10 },
+		saveButton: {
+			paddingHorizontal: 22,
+			shadowColor: '#000',
+			shadowOpacity: 0.22,
+			shadowRadius: 10,
+			shadowOffset: { width: 0, height: 4 },
+			elevation: 6,
+		},
+		cancelButton: { marginTop: 24 },
 	});
 
 export default RecipeFormScreen;
