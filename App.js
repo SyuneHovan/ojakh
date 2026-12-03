@@ -7,6 +7,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import AdminKeyPrompt from './src/components/AdminKeyPrompt';
 import WavyTabBar from './src/components/WavyTabBar';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import PantryScreen from './src/screens/PantryScreen'; // Import our new screen
@@ -73,6 +74,7 @@ const AppContent = () => {
 	return (
 		<NavigationContainer>
 			<MainTabNavigator />
+			<AdminKeyPrompt />
 		</NavigationContainer>
 	);
 };

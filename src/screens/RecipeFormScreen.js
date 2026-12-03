@@ -17,7 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import apiClient from '../api/client';
+import apiClient, { EditCancelledError } from '../api/client';
 import AddIngredientModal from '../components/AddIngredientModal';
 import { useTheme } from '../context/ThemeContext';
 
@@ -117,6 +117,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				const uploadResponse = await apiClient.post('/upload', {filename: filename,body: newImageBase64,});
 				finalImageUrl = uploadResponse.data.url;
 			} catch (error) {
+				if (error instanceof EditCancelledError) return;
 				console.error('Image upload failed:', error);
 				Alert.alert('Error', 'Failed to upload the image.');
 				setIsUploading(false);
@@ -144,6 +145,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 			}
       navigation.navigate('RecipeView', { recipeId: recipeId })
 		} catch (error) {
+			if (error instanceof EditCancelledError) return;
 			console.error('Failed to save recipe:', error);
 			Alert.alert('Error', 'Failed to save the recipe.');
 		}

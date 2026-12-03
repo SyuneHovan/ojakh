@@ -16,7 +16,7 @@ import {
 	TouchableOpacity,
 	View,
 } from 'react-native';
-import apiClient from '../api/client';
+import apiClient, { EditCancelledError } from '../api/client';
 import FlotingButton from '../components/FlotingButton';
 import AddRecipeIcon from '../components/icons/AddRecipeIcon';
 import { useTheme } from '../context/ThemeContext';
@@ -96,6 +96,7 @@ const RecipeListScreen = ({ route }) => {
 								prevRecipes.filter((recipe) => recipe.id !== recipeId)
 							);
 						} catch (error) {
+							if (error instanceof EditCancelledError) return;
 							console.error('Failed to delete recipe:', error);
 							Alert.alert('Error', 'Failed to delete the recipe.');
 						}
