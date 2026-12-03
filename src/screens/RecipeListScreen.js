@@ -2,51 +2,54 @@
 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
 	ActivityIndicator,
 	FlatList,
-	Image,
-	SafeAreaView,
+	Pressable,
 	ScrollView,
 	StyleSheet,
 	Text,
 	TextInput,
-	TouchableOpacity,
 	View,
 } from 'react-native';
-import apiClient, { EditCancelledError } from '../api/client';
-import FlotingButton from '../components/FlotingButton';
-import AddRecipeIcon from '../components/icons/AddRecipeIcon';
+import apiClient from '../api/client';
+import { Divider, Dragonfly } from '../components/ornaments';
+import PageHeader from '../components/PageHeader';
+import { BOTTOM_SPACE, Chip, FloatingButton, RecipeCover } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
-import { confirmAction, describeError, showAlert } from '../utils/dialogs';
+
+const pad = (n) => String(n).padStart(2, '0');
 
 const RecipeListScreen = ({ route }) => {
-	const { colors, scheme } = useTheme();
-	const styles = getStyles(colors, scheme);
+	const { colors, fonts } = useTheme();
+	const styles = useMemo(() => getStyles(colors, fonts), [colors, fonts]);
 	const navigation = useNavigation();
 	const isFocused = useIsFocused();
 	const searchResults = route.params?.searchResults;
 
 	const [allRecipes, setAllRecipes] = useState([]);
-	const [filteredRecipes, setFilteredRecipes] = useState([]);
+	const [categories, setCategories] = useState([]);
 	const [searchTerm, setSearchTerm] = useState('');
 	const [selectedCategory, setSelectedCategory] = useState('');
-	const [categories, setCategories] = useState([]);
+	const [pantryMatch, setPantryMatch] = useState(null); // ingredients used for the current pantry search
 	const [loading, setLoading] = useState(true);
+	const [loadError, setLoadError] = useState(false);
 
 	useEffect(() => {
-		const handleData = async () => {
+		if (!isFocused) return;
+		const load = async () => {
 			setLoading(true);
+			setLoadError(false);
 			try {
 				if (searchResults) {
-					const response = await apiClient.post(
-						'/recipes/find-by-ingredients',
-						{ myIngredients: searchResults }
-					);
+					const response = await apiClient.post('/recipes/find-by-ingredients', {
+						myIngredients: searchResults,
+					});
 					setAllRecipes(response.data);
+					setPantryMatch(searchResults);
 					navigation.setParams({ searchResults: undefined });
-				} else {
+				} else if (!pantryMatch) {
 					const [recipesResponse, categoriesResponse] = await Promise.all([
 						apiClient.get('/recipes'),
 						apiClient.get('/categories'),
@@ -55,289 +58,208 @@ const RecipeListScreen = ({ route }) => {
 					setCategories(categoriesResponse.data);
 				}
 			} catch (error) {
-				console.error('Error handling data:', error);
+				console.error('Error loading recipes:', error);
+				setLoadError(true);
 			} finally {
 				setLoading(false);
 			}
 		};
+		load();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [isFocused, searchResults, pantryMatch]);
 
-		if (isFocused) {
-			handleData();
-		}
-	}, [isFocused, searchResults]);
-
-	useEffect(() => {
-		let recipes = [...allRecipes];
-		if (searchTerm) {
-			recipes = recipes.filter((recipe) =>
-				recipe.title.toLowerCase().includes(searchTerm.toLowerCase())
-			);
-		}
-		if (selectedCategory) {
-			recipes = recipes.filter(
-				(recipe) => recipe.category === selectedCategory
-			);
-		}
-		setFilteredRecipes(recipes);
-	}, [searchTerm, selectedCategory, allRecipes]);
-
-	const handleDelete = async (recipeId) => {
-		const confirmed = await confirmAction(
-			'Delete Recipe',
-			'Are you sure you want to permanently delete this recipe?',
-			'Delete'
+	const filteredRecipes = useMemo(() => {
+		const term = searchTerm.trim().toLowerCase();
+		return allRecipes.filter(
+			(recipe) =>
+				(!term || recipe.title.toLowerCase().includes(term)) &&
+				(!selectedCategory || recipe.category === selectedCategory)
 		);
-		if (!confirmed) return;
-		try {
-			await apiClient.delete(`/recipes/${recipeId}`);
-			setAllRecipes((prevRecipes) =>
-				prevRecipes.filter((recipe) => recipe.id !== recipeId)
-			);
-		} catch (error) {
-			if (error instanceof EditCancelledError) return;
-			console.error('Failed to delete recipe:', error);
-			showAlert('Error', describeError('Failed to delete the recipe.', error));
-		}
+	}, [allRecipes, searchTerm, selectedCategory]);
+
+	const clearPantryMatch = () => {
+		setPantryMatch(null);
+		setSelectedCategory('');
 	};
 
-	const handleSelectCategory = (category) => {
-		if (selectedCategory === category) {
-			setSelectedCategory('');
-		} else {
-			setSelectedCategory(category);
-		}
-	};
-
-	// --- RENDER ITEM UPDATED FOR NEW UI ---
-	const renderRecipeItem = ({ item }) => {
-		return (
-			<View style={[styles.card]}>
-				<TouchableOpacity
-					style={{ flex: 1 }}
-					onPress={() =>
-						navigation.navigate('RecipeView', { recipeId: item.id })
-					}>
-					<Image
-						source={{
-							uri:
-								item.cover_image_url ||
-								'https://placehold.co/600x400/EEE/31343C?text=No+Image',
-						}}
-						style={styles.cardImage}
-					/>
-					<View style={styles.cardTextContainer}>
-						<Text style={styles.cardTitle}>{item.title}</Text>
-						<Text style={styles.cardCategory}>{item.category}</Text>
-					</View>
-				</TouchableOpacity>
-				<View style={styles.deleteButtonContainer}>
-					<TouchableOpacity
-						style={styles.deleteButton}
-						onPress={() => handleDelete(item.id)}>
-						<MaterialCommunityIcons
-							name='delete'
-							size={24}
-							style={styles.deleteIcon}
-						/>
-					</TouchableOpacity>
-				</View>
+	const renderRecipeItem = ({ item, index }) => (
+		<Pressable
+			style={({ pressed }) => [styles.card, { opacity: pressed ? 0.85 : 1 }]}
+			onPress={() => navigation.navigate('RecipeView', { recipeId: item.id })}
+			accessibilityRole='button'
+			accessibilityLabel={item.title}>
+			<RecipeCover uri={item.cover_image_url} category={item.category} height={118} />
+			<View style={styles.cardText}>
+				<Text style={styles.cardNumber}>№ {pad(index + 1)}</Text>
+				<Text style={styles.cardTitle} numberOfLines={2}>
+					{item.title}
+				</Text>
+				{item.category ? <Text style={styles.cardCategory}>{item.category}</Text> : null}
+				{pantryMatch && item.match_count ? (
+					<Text style={styles.cardMatch}>
+						{item.match_count} բաղադրիչ ունես
+					</Text>
+				) : null}
 			</View>
-		);
-	};
+		</Pressable>
+	);
 
-	if (loading) {
-		return (
-			<View style={styles.container}>
-				<ActivityIndicator
-					size='large'
-					color={colors.primary}
-				/>
-			</View>
-		);
-	}
+	const header = (
+		<View>
+			<PageHeader
+				eyebrow='ԽՈՀԱՆՈՑԱՅԻՆ ՕՐԱԳԻՐ'
+				title='Օջախ'
+				subtitle='Տան համերը՝ մէկ տեղում'
+			/>
 
-	return (
-		<SafeAreaView style={styles.container}>
-			<View style={styles.searchContainer}>
-				<MaterialCommunityIcons
-					name='magnify'
-					size={22}
-					style={styles.searchIcon}
-				/>
+			<View style={styles.searchWrap}>
+				<MaterialCommunityIcons name='magnify' size={22} color={colors.muted} />
 				<TextInput
-					style={styles.searchBar}
-					placeholderTextColor={colors.subtleText}
+					style={styles.searchInput}
+					placeholder='Փնտրել՝ դոլմա, ապուր…'
+					placeholderTextColor={colors.muted}
 					value={searchTerm}
 					onChangeText={setSearchTerm}
+					accessibilityLabel='Փնտրել բաղադրատոմս'
+					returnKeyType='search'
 				/>
+				{searchTerm ? (
+					<Pressable onPress={() => setSearchTerm('')} hitSlop={10} accessibilityLabel='Մաքրել որոնումը'>
+						<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
+					</Pressable>
+				) : null}
 			</View>
 
-			<View>
+			{pantryMatch ? (
+				<View style={styles.pantryBanner}>
+					<Text style={styles.pantryText}>
+						Բաղադրատոմսեր քո մառանից՝ {pantryMatch.join(', ')}
+					</Text>
+					<Pressable onPress={clearPantryMatch} hitSlop={8} accessibilityRole='button'>
+						<Text style={styles.pantryClear}>Տեսնել բոլորը</Text>
+					</Pressable>
+				</View>
+			) : (
 				<ScrollView
 					horizontal
 					showsHorizontalScrollIndicator={false}
-					contentContainerStyle={styles.categoryContainer}>
-					<TouchableOpacity
-						onPress={() => setSelectedCategory('')}
-						style={styles.allButton}>
-						<Text
-							style={[
-								styles.allButtonText,
-								{ opacity: !selectedCategory ? 1 : 0.5 },
-							]}>
-							բոլորը
-						</Text>
-					</TouchableOpacity>
+					contentContainerStyle={styles.chips}>
+					<Chip label='բոլորը' selected={!selectedCategory} onPress={() => setSelectedCategory('')} />
 					{categories.map((category) => (
-						<TouchableOpacity
+						<Chip
 							key={category}
-							style={[
-								styles.categoryPill,
-								selectedCategory === category && styles.categoryPillSelected,
-							]}
-							onPress={() => handleSelectCategory(category)}>
-							<Text
-								style={[
-									styles.categoryText,
-									selectedCategory === category && styles.categoryTextSelected,
-								]}>
-								{category.toLowerCase()}
-							</Text>
-						</TouchableOpacity>
+							label={category.toLowerCase()}
+							selected={selectedCategory === category}
+							onPress={() => setSelectedCategory(selectedCategory === category ? '' : category)}
+						/>
 					))}
 				</ScrollView>
-			</View>
+			)}
+			<Divider color={colors.gold} style={styles.divider} />
+		</View>
+	);
 
+	const empty = loading ? (
+		<ActivityIndicator size='large' color={colors.primary} style={{ marginTop: 40 }} />
+	) : (
+		<View style={styles.empty}>
+			<Dragonfly color={colors.gold} size={72} />
+			<Text style={styles.emptyTitle}>
+				{loadError ? 'Չյաջողուեց բեռնել' : 'Այստեղ դեռ ոչինչ չկայ'}
+			</Text>
+			<Text style={styles.emptyText}>
+				{loadError
+					? 'Ստուգիր կապը ու նորից փորձիր։'
+					: searchTerm || selectedCategory
+					? 'Փորձիր այլ բառ կամ կատեգորիա։'
+					: 'Աւելացրու առաջին բաղադրատոմսը։'}
+			</Text>
+		</View>
+	);
+
+	return (
+		<View style={styles.container}>
 			<FlatList
-				key={'two-columns'}
-				data={filteredRecipes}
+				data={loading ? [] : filteredRecipes}
 				renderItem={renderRecipeItem}
-				keyExtractor={(item) => item.id.toString()}
-				contentContainerStyle={styles.gridContainer}
+				keyExtractor={(item) => String(item.id)}
 				numColumns={2}
-				ListEmptyComponent={
-					<Text style={styles.emptyText}>No recipes found.</Text>
-				}
+				ListHeaderComponent={header}
+				ListEmptyComponent={empty}
+				columnWrapperStyle={styles.row}
+				contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
+				keyboardShouldPersistTaps='handled'
 			/>
-			<FlotingButton onPress={() => navigation.navigate('RecipeForm')} icon={<AddRecipeIcon />} text={'add recipe'} />
-		</SafeAreaView>
+			<FloatingButton
+				label='Նոր բաղադրատոմս'
+				onPress={() => navigation.navigate('RecipeForm')}
+			/>
+		</View>
 	);
 };
 
-// --- Stylesheet updated for new dark mode design ---
-const getStyles = (colors, scheme) =>
+const getStyles = (colors, fonts) =>
 	StyleSheet.create({
-		container: {
-			flex: 1,
-			backgroundColor: colors.background,
-		},
-		searchContainer: {
+		container: { flex: 1, backgroundColor: colors.background },
+		searchWrap: {
 			flexDirection: 'row',
 			alignItems: 'center',
+			gap: 8,
 			marginHorizontal: 16,
-			marginTop: 10,
-			border: 'none',
-			borderBottomWidth: 2,
-			borderBottomColor: colors.white,
-			backgroundColor: 'transparent',
-		},
-		searchIcon: {
-			paddingLeft: 0,
-			color: colors.white,
-		},
-		searchBar: {
-			flex: 1,
-			height: 44,
-			backgroundColor: 'transparent',
-			paddingHorizontal: 10,
-			fontSize: 16,
-			color: colors.white,
-		},
-		categoryContainer: {
-			paddingVertical: 12,
+			marginTop: 6,
 			paddingHorizontal: 16,
-			alignItems: 'center',
+			borderRadius: 999,
+			backgroundColor: colors.sunk,
 		},
-		allButton: {
-			marginRight: 15,
-		},
-		allButtonText: {
-			color: '#FFFFFF',
-			fontWeight: '500',
-			marginBottom: 2,
+		searchInput: {
+			flex: 1,
+			height: 48,
 			fontSize: 16,
-		},
-		categoryPill: {
-			paddingVertical: 6,
-			paddingHorizontal: 10,
-			borderRadius: 10,
-			marginRight: 10,
-			backgroundColor: '#8C9295',
-		},
-		categoryPillSelected: {
-			backgroundColor: colors.primary,
-		},
-		categoryText: {
 			color: colors.text,
-			fontWeight: '500',
-			fontSize: 16,
+			fontFamily: fonts.body,
 		},
-		categoryTextSelected: {
-			color: '#FFFFFF',
+		chips: { paddingHorizontal: 16, paddingVertical: 14 },
+		pantryBanner: {
+			marginHorizontal: 16,
+			marginTop: 14,
+			padding: 14,
+			borderRadius: 16,
+			backgroundColor: colors.surface,
+			gap: 6,
 		},
-		gridContainer: {
-			paddingHorizontal: 8,
-			paddingBottom: 150,
-		},
+		pantryText: { color: colors.text, fontSize: 15, lineHeight: 22, fontFamily: fonts.body },
+		pantryClear: { color: colors.primary, fontSize: 15, fontWeight: '600', fontFamily: fonts.body },
+		divider: { alignSelf: 'center', marginBottom: 10 },
+		row: { paddingHorizontal: 10 },
 		card: {
 			flex: 1,
-			marginHorizontal: 4,
-			marginVertical: 8,
-			borderRadius: 12,
-			backgroundColor: colors.card,
-			overflow: 'hidden',
+			maxWidth: '50%',
+			margin: 6,
+			padding: 6,
+			borderRadius: 22,
+			backgroundColor: colors.surface,
 		},
-		cardImage: {
-			width: '100%',
-			height: 100,
-		},
-		cardTextContainer: {
-			padding: 12,
-		},
+		cardText: { paddingHorizontal: 6, paddingTop: 8, paddingBottom: 6 },
+		cardNumber: { color: colors.muted, fontSize: 12, letterSpacing: 1, fontFamily: fonts.body },
 		cardTitle: {
-			fontSize: 18,
-			fontWeight: 'bold',
 			color: colors.text,
+			fontSize: 20,
+			lineHeight: 25,
+			fontWeight: '600',
+			marginTop: 2,
+			fontFamily: fonts.display,
 		},
-		cardCategory: {
-			fontSize: 14,
-			color: colors.subtleText,
-			marginTop: 4,
-		},
-		deleteButtonContainer: {
-			position: 'absolute',
-			bottom: 0,
-			right: 0,
-			width: 50,
-			height: 50,
-			backgroundColor: colors.error,
-			borderTopLeftRadius: 40,
-			justifyContent: 'center',
-			alignItems: 'center',
-		},
-		deleteButton: {
-			marginLeft: 8,
-			marginTop: 8,
-		},
-		deleteIcon: {
-			color: '#FFFFFF',
-		},
-		emptyText: {
+		cardCategory: { color: colors.muted, fontSize: 14, marginTop: 2, fontFamily: fonts.body },
+		cardMatch: { color: colors.primary, fontSize: 13, marginTop: 4, fontWeight: '500', fontFamily: fonts.body },
+		empty: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 30, gap: 8 },
+		emptyTitle: {
+			color: colors.text,
+			fontSize: 24,
+			fontWeight: '600',
 			textAlign: 'center',
-			marginTop: 50,
-			fontSize: 16,
-			color: colors.subtleText,
+			fontFamily: fonts.display,
 		},
+		emptyText: { color: colors.muted, fontSize: 15, textAlign: 'center', fontFamily: fonts.body },
 	});
 
 export default RecipeListScreen;

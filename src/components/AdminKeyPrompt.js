@@ -13,8 +13,8 @@ import { registerAdminKeyRequester } from '../api/adminKey';
 import { useTheme } from '../context/ThemeContext';
 
 const AdminKeyPrompt = () => {
-  const { colors } = useTheme();
-  const styles = getStyles(colors);
+  const { colors, fonts } = useTheme();
+  const styles = getStyles(colors, fonts);
   const [visible, setVisible] = useState(false);
   const [message, setMessage] = useState('');
   const [value, setValue] = useState('');
@@ -58,9 +58,9 @@ const AdminKeyPrompt = () => {
         <View
           style={styles.card}
           accessibilityViewIsModal>
-          <Text style={styles.title}>Admin password</Text>
+          <Text style={styles.title}>Գաղտնաբառ</Text>
           <Text style={styles.body}>
-            {message || 'Enter the password to save changes.'}
+            {message || 'Փոփոխութիւնները պահելու համար գրիր գաղտնաբառը։'}
           </Text>
           <TextInput
             style={styles.input}
@@ -71,22 +71,22 @@ const AdminKeyPrompt = () => {
             autoFocus
             autoCapitalize='none'
             autoCorrect={false}
-            placeholder='Password'
-            placeholderTextColor={colors.subtleText}
-            accessibilityLabel='Admin password'
+            placeholder='Գաղտնաբառ'
+            placeholderTextColor={colors.muted}
+            accessibilityLabel='Գաղտնաբառ'
           />
           <View style={styles.row}>
             <Pressable
               style={[styles.button, styles.secondary]}
               onPress={() => finish(null)}
               accessibilityRole='button'>
-              <Text style={styles.secondaryText}>Cancel</Text>
+              <Text style={styles.secondaryText}>Չեղարկել</Text>
             </Pressable>
             <Pressable
               style={[styles.button, styles.primary]}
               onPress={submit}
               accessibilityRole='button'>
-              <Text style={styles.primaryText}>Continue</Text>
+              <Text style={styles.primaryText}>Շարունակել</Text>
             </Pressable>
           </View>
         </View>
@@ -95,11 +95,11 @@ const AdminKeyPrompt = () => {
   );
 };
 
-const getStyles = (colors) =>
+const getStyles = (colors, fonts) =>
   StyleSheet.create({
     backdrop: {
       flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.55)',
+      backgroundColor: colors.overlay,
       alignItems: 'center',
       justifyContent: 'center',
       padding: 24,
@@ -107,28 +107,28 @@ const getStyles = (colors) =>
     card: {
       width: '100%',
       maxWidth: 360,
-      backgroundColor: colors.background,
-      borderRadius: 16,
-      padding: 20,
+      backgroundColor: colors.surface,
+      borderRadius: 24,
+      padding: 22,
       gap: 12,
     },
-    title: { color: colors.white, fontSize: 18, fontWeight: '600' },
-    body: { color: colors.subtleText, fontSize: 14 },
+    title: { color: colors.text, fontSize: 26, fontWeight: '600', fontFamily: fonts.display },
+    body: { color: colors.muted, fontSize: 15, lineHeight: 22, fontFamily: fonts.body },
     input: {
-      borderWidth: 1,
-      borderColor: colors.accent,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      color: colors.white,
+      borderRadius: 14,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      backgroundColor: colors.sunk,
       fontSize: 16,
+      fontFamily: fonts.body,
     },
-    row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
-    button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 10 },
+    row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 },
+    button: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 999 },
     primary: { backgroundColor: colors.primary },
-    primaryText: { color: colors.white, fontWeight: '600' },
+    primaryText: { color: colors.onPrimary, fontWeight: '600', fontFamily: fonts.body },
     secondary: { backgroundColor: 'transparent' },
-    secondaryText: { color: colors.subtleText },
+    secondaryText: { color: colors.text, fontFamily: fonts.body },
   });
 
 export default AdminKeyPrompt;

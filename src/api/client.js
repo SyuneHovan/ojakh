@@ -47,7 +47,7 @@ apiClient.interceptors.response.use(undefined, async (error) => {
     throw error;
   }
   clearAdminKey();
-  const key = await requestAdminKey('Wrong password. Try again.');
+  const key = await requestAdminKey('Գաղտնաբառը սխալ է։ Փորձիր նորից։');
   if (!key) throw new EditCancelledError();
   config._retriedWithKey = true;
   config.headers['x-admin-key'] = key;

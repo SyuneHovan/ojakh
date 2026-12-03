@@ -11,17 +11,21 @@ export function showAlert(title, message) {
   Alert.alert(title, message);
 }
 
-// Adds the server's reason to an error message, e.g.
-// "Failed to delete the recipe. (401: Wrong or missing admin password.)"
+// Adds a short reason to an error message, e.g.
+// "Չյաջողուեց ջնջել բաղադրատոմսը։ (401՝ գաղտնաբառը սխալ է)"
+const REASONS = {
+  401: 'գաղտնաբառը սխալ է',
+  404: 'չգտնուեց',
+  413: 'նկարը չափազանց մեծ է',
+  500: 'սերուերի սխալ',
+  503: 'խմբագրումը սերուերում կարգաւորուած չէ',
+};
+
 export function describeError(baseMessage, error) {
   const status = error?.response?.status;
-  const data = error?.response?.data;
-  const reason =
-    (data && typeof data === 'object' && data.error) ||
-    (typeof data === 'string' && data.length < 200 && data) ||
-    error?.message;
-  if (status) return `${baseMessage} (${status}${reason ? `: ${reason}` : ''})`;
-  return reason ? `${baseMessage} (${reason})` : baseMessage;
+  if (!status) return `${baseMessage} (կապ չկայ սերուերի հետ)`;
+  const reason = REASONS[status];
+  return reason ? `${baseMessage} (${status}՝ ${reason})` : `${baseMessage} (${status})`;
 }
 
 // Resolves with true if the person confirms, false otherwise.
@@ -36,7 +40,7 @@ export function confirmAction(title, message, confirmText = 'OK') {
       title,
       message,
       [
-        { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Չեղարկել', style: 'cancel', onPress: () => resolve(false) },
         { text: confirmText, style: 'destructive', onPress: () => resolve(true) },
       ],
       { cancelable: true, onDismiss: () => resolve(false) }

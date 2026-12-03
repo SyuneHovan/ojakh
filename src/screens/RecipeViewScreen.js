@@ -1,273 +1,321 @@
 /** @format */
 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Button,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+	ActivityIndicator,
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	View,
 } from 'react-native';
-import apiClient from '../api/client';
-import { useTheme } from '../context/ThemeContext'; // Import our theme hook
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import apiClient, { EditCancelledError } from '../api/client';
+import { Divider, Sparkle, Sprig, WaveEdge } from '../components/ornaments';
+import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
+import { useTheme } from '../context/ThemeContext';
+import { confirmAction, describeError, showAlert } from '../utils/dialogs';
+
+const pad = (n) => String(n).padStart(2, '0');
 
 const RecipeViewScreen = ({ route, navigation }) => {
-	const { recipeId } = route.params; // Get the ID
-	const [recipe, setRecipe] = useState(null); // State to hold the full recipe
+	const { recipeId } = route.params;
+	const { colors, fonts } = useTheme();
+	const styles = useMemo(() => getStyles(colors, fonts), [colors, fonts]);
+	const insets = useSafeAreaInsets();
+
+	const [recipe, setRecipe] = useState(null);
 	const [loading, setLoading] = useState(true);
-	const { colors } = useTheme(); // Get theme colors
-	const styles = getStyles(colors); // Generate styles with theme colors
-
-	// Fetch the full recipe data when the screen loads
-	useEffect(() => {
-		const fetchRecipe = async () => {
-			try {
-				setLoading(true);
-				const response = await apiClient.get(`/recipes/${recipeId}`);
-				setRecipe(response.data);
-			} catch (error) {
-				console.error('Failed to fetch recipe', error);
-			} finally {
-				setLoading(false);
-			}
-		};
-		fetchRecipe();
-	}, [recipeId]);
-
-	// Add an "Edit" button to the header
-	useLayoutEffect(() => {
-		if (recipe) {
-			// Only show the button if the recipe has loaded
-			navigation.setOptions({
-				headerRight: () => (
-					<Button
-						title='Խմբագրել'
-						onPress={() =>
-							navigation.navigate('RecipeForm', { recipeId: recipe.id })
-						}
-						color={colors.primary}
-					/>
-				),
-				title: recipe.title,
-			});
-		}
-	}, [navigation, recipe]);
-
-	// State for checklists
 	const [checkedIngredients, setCheckedIngredients] = useState([]);
 	const [checkedSteps, setCheckedSteps] = useState([]);
 
-	const toggleIngredient = (index) => {
-		const newChecked = [...checkedIngredients];
-		if (newChecked.includes(index)) {
-			setCheckedIngredients(newChecked.filter((i) => i !== index));
-		} else {
-			newChecked.push(index);
-			setCheckedIngredients(newChecked);
-		}
-	};
-	const toggleStep = (index) => {
-		const newChecked = [...checkedSteps];
-		if (newChecked.includes(index)) {
-			setCheckedSteps(newChecked.filter((i) => i !== index));
-		} else {
-			newChecked.push(index);
-			setCheckedSteps(newChecked);
+	// Reload whenever the screen comes back into view, e.g. after editing.
+	useFocusEffect(
+		useCallback(() => {
+			let active = true;
+			const fetchRecipe = async () => {
+				try {
+					const response = await apiClient.get(`/recipes/${recipeId}`);
+					if (active) setRecipe(response.data);
+				} catch (error) {
+					console.error('Failed to fetch recipe', error);
+					if (active) setRecipe(null);
+				} finally {
+					if (active) setLoading(false);
+				}
+			};
+			fetchRecipe();
+			return () => {
+				active = false;
+			};
+		}, [recipeId])
+	);
+
+	const toggle = (list, setList, index) =>
+		setList(list.includes(index) ? list.filter((i) => i !== index) : [...list, index]);
+
+	const goBack = () =>
+		navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Recipes');
+
+	const handleDelete = async () => {
+		const confirmed = await confirmAction(
+			'Ջնջե՞լ բաղադրատոմսը',
+			`«${recipe.title}»-ը կը ջնջուի ընդմիշտ։`,
+			'Ջնջել'
+		);
+		if (!confirmed) return;
+		try {
+			await apiClient.delete(`/recipes/${recipe.id}`);
+			goBack();
+		} catch (error) {
+			if (error instanceof EditCancelledError) return;
+			showAlert('Սխալ', describeError('Չյաջողուեց ջնջել բաղադրատոմսը։', error));
 		}
 	};
 
+	const backButton = (
+		<Pressable
+			onPress={goBack}
+			accessibilityRole='button'
+			accessibilityLabel='Վերադառնալ'
+			style={({ pressed }) => [
+				styles.backButton,
+				{ top: Math.max(insets.top, 12) + 4, opacity: pressed ? 0.7 : 1 },
+			]}>
+			<MaterialCommunityIcons name='arrow-left' size={22} color={colors.text} />
+		</Pressable>
+	);
+
 	if (loading) {
 		return (
-			<ActivityIndicator
-				size='large'
-				style={{ flex: 1 }}
-			/>
+			<View style={[styles.container, styles.center]}>
+				<ActivityIndicator size='large' color={colors.primary} />
+			</View>
 		);
 	}
 
 	if (!recipe) {
-		return <Text>Recipe not found.</Text>;
+		return (
+			<View style={[styles.container, styles.center]}>
+				{backButton}
+				<Sprig color={colors.gold} size={64} />
+				<Text style={styles.missingTitle}>Բաղադրատոմսը չգտնուեց</Text>
+				<Button label='Վերադառնալ' kind='secondary' onPress={goBack} style={{ marginTop: 16 }} />
+			</View>
+		);
 	}
 
-	// The rest of the JSX is the same as before, using the 'recipe' state variable
+	const ingredients = recipe.ingredients || [];
+	const steps = recipe.steps || [];
+
 	return (
-		<ScrollView
-			style={styles.container}
-			contentContainerStyle={{ paddingBottom: 150 }}>
-			<Image
-				source={{
-					uri: recipe.cover_image_url || 'https://via.placeholder.com/400',
-				}}
-				style={styles.image}
-			/>
-			<View style={styles.detailsContainer}>
-				<Text style={styles.title}>{recipe.title}</Text>
-				{recipe.category && (
-					<View style={styles.tag}>
-						<Text style={styles.tagText}>{recipe.category}</Text>
-					</View>
-				)}
-			</View>
-			<View style={styles.section}>
-				<Text style={styles.sectionTitle}>Բաղադրիչներ</Text>
-				{recipe.ingredients.map((ingredient, index) => (
-					<TouchableOpacity
-						key={index}
-						style={styles.checklistItem}
-						onPress={() => toggleIngredient(index)}>
-						<MaterialCommunityIcons
-							name={
-								checkedIngredients.includes(index)
-									? 'checkbox-marked-circle'
-									: 'checkbox-blank-circle-outline'
-							}
-							size={24}
-							color={
-								checkedIngredients.includes(index) ? colors.primary : '#ccc'
-							}
+		<View style={styles.container}>
+			<ScrollView contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}>
+				<View>
+					<RecipeCover
+						uri={recipe.cover_image_url}
+						category={recipe.category}
+						height={Platform.OS === 'web' ? 300 : 270}
+						radius={0}
+					/>
+					<WaveEdge color={colors.background} style={styles.heroEdge} />
+				</View>
+
+				<View style={styles.titleBlock}>
+					<Text style={styles.eyebrow}>
+						{recipe.category ? recipe.category.toUpperCase() : 'ԲԱՂԱԴՐԱՏՈՄՍ'}
+					</Text>
+					<Text accessibilityRole='header' style={styles.title}>
+						{recipe.title}
+					</Text>
+					<Divider color={colors.gold} style={{ marginTop: 10 }} />
+					<View style={styles.actions}>
+						<Button
+							label='Խմբագրել'
+							icon='pencil-outline'
+							kind='secondary'
+							onPress={() => navigation.navigate('RecipeForm', { recipeId: recipe.id })}
+							style={styles.actionButton}
 						/>
-						<Text
-							style={[
-								styles.checklistItemText,
-								checkedIngredients.includes(index) && styles.checkedText,
-							]}>
-							<Text style={styles.ingredientAmount}>{ingredient.amount}</Text>{' '}
-							{ingredient.name}
-						</Text>
-					</TouchableOpacity>
-				))}
-			</View>
-			<View style={styles.section}>
-				<Text style={styles.sectionTitle}>Պատրաստման եղանակ</Text>
-				{recipe.steps.map((step, index) => (
-					<TouchableOpacity
-						key={index}
-						style={styles.stepItem}
-						onPress={() => toggleStep(index)}>
-						<View style={styles.stepNumber}>
-							<Text style={styles.stepNumberText}>{index + 1}</Text>
-							<MaterialCommunityIcons
-								name={
-									checkedSteps.includes(index)
-										? 'check-circle'
-										: 'circle-outline'
-								}
-								size={20}
-								color={checkedSteps.includes(index) ? colors.primary : '#ccc'}
-							/>
-						</View>
-						<View style={styles.stepContent}>
-							<Text
-								style={[
-									styles.stepHeader,
-									checkedSteps.includes(index) && styles.checkedText,
-								]}>
-								{step.header}
-							</Text>
-							<Text
-								style={[
-									styles.stepDescription,
-									checkedSteps.includes(index) && styles.checkedText,
-								]}>
-								{step.description}
-							</Text>
-						</View>
-					</TouchableOpacity>
-				))}
-			</View>
-		</ScrollView>
+						<Button
+							label='Ջնջել'
+							icon='trash-can-outline'
+							kind='danger'
+							onPress={handleDelete}
+							style={styles.actionButton}
+						/>
+					</View>
+				</View>
+
+				<View style={styles.section}>
+					<View style={styles.sectionHead}>
+						<Text style={styles.sectionTitle}>Բաղադրիչներ</Text>
+						<Text style={styles.sectionCount}>{ingredients.length}</Text>
+					</View>
+					{ingredients.length === 0 ? (
+						<Text style={styles.note}>Բաղադրիչներ դեռ չկան։</Text>
+					) : (
+						ingredients.map((ingredient, index) => {
+							const done = checkedIngredients.includes(index);
+							return (
+								<Pressable
+									key={index}
+									onPress={() => toggle(checkedIngredients, setCheckedIngredients, index)}
+									accessibilityRole='checkbox'
+									accessibilityState={{ checked: done }}
+									style={styles.ingredientRow}>
+									<View
+										style={[
+											styles.checkCircle,
+											{ backgroundColor: done ? colors.check : colors.sunk },
+										]}>
+										{done ? (
+											<MaterialCommunityIcons name='check' size={16} color={colors.surface} />
+										) : null}
+									</View>
+									<Text style={[styles.ingredientText, done && styles.done]}>
+										{ingredient.amount ? (
+											<Text style={styles.amount}>{ingredient.amount} </Text>
+										) : null}
+										{ingredient.name}
+									</Text>
+								</Pressable>
+							);
+						})
+					)}
+				</View>
+
+				<View style={[styles.stepsBand, { backgroundColor: colors.olive }]}>
+					<WaveEdge color={colors.olive} style={styles.bandTop} />
+					<Sprig color={colors.bandGold} size={54} style={styles.bandSprig} />
+					<Sparkle color={colors.bandGold} size={10} style={styles.bandSparkle} />
+					<Text style={[styles.sectionTitle, { color: colors.onOlive }]}>Պատրաստում</Text>
+					{steps.length === 0 ? (
+						<Text style={[styles.note, { color: colors.onOlive }]}>Քայլեր դեռ չկան։</Text>
+					) : (
+						steps.map((step, index) => {
+							const done = checkedSteps.includes(index);
+							return (
+								<Pressable
+									key={index}
+									onPress={() => toggle(checkedSteps, setCheckedSteps, index)}
+									accessibilityRole='checkbox'
+									accessibilityState={{ checked: done }}
+									style={[styles.step, done && { opacity: 0.55 }]}>
+									<Text style={styles.stepNumber}>{pad(index + 1)}</Text>
+									<View style={{ flex: 1 }}>
+										{step.header ? (
+											<Text style={[styles.stepHeader, done && styles.doneBand]}>{step.header}</Text>
+										) : null}
+										{step.description ? (
+											<Text style={[styles.stepText, done && styles.doneBand]}>
+												{step.description}
+											</Text>
+										) : null}
+									</View>
+									{done ? (
+										<MaterialCommunityIcons name='check' size={20} color={colors.bandGold} />
+									) : null}
+								</Pressable>
+							);
+						})
+					)}
+				</View>
+				<WaveEdge color={colors.background} style={{ backgroundColor: colors.olive, marginTop: -1 }} />
+			</ScrollView>
+			{backButton}
+		</View>
 	);
 };
 
-// --- This is the key change: StyleSheet becomes a function ---
-const getStyles = (colors) =>
+const getStyles = (colors, fonts) =>
 	StyleSheet.create({
-		container: {
-			flex: 1,
-			backgroundColor: colors.background, // Themed
+		container: { flex: 1, backgroundColor: colors.background },
+		center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
+		backButton: {
+			position: 'absolute',
+			left: 14,
+			width: 42,
+			height: 42,
+			borderRadius: 21,
+			alignItems: 'center',
+			justifyContent: 'center',
+			backgroundColor: colors.surface,
+			zIndex: 5,
 		},
-		image: {
-			width: '100%',
-			height: 250,
-		},
-		detailsContainer: {
-			padding: 20,
-			backgroundColor: colors.card, // Themed
+		heroEdge: { position: 'absolute', bottom: -1, left: 0, right: 0 },
+		titleBlock: { paddingHorizontal: 22, paddingTop: 8, alignItems: 'center' },
+		eyebrow: {
+			color: colors.muted,
+			fontSize: 13,
+			letterSpacing: 2,
+			fontFamily: fonts.body,
 		},
 		title: {
-			fontSize: 28,
-			fontWeight: 'bold',
-			marginBottom: 8,
-			color: colors.text, // Themed
-		},
-		tag: {
-			backgroundColor: colors.border, // Themed
-			borderRadius: 15,
-			paddingVertical: 5,
-			paddingHorizontal: 15,
-			alignSelf: 'flex-start',
-		},
-		tagText: {
-			fontWeight: '500',
-			color: colors.text, // Themed
-		},
-		section: {
-			paddingHorizontal: 20,
-			paddingBottom: 20,
-			marginTop: 8,
-			backgroundColor: colors.card, // Themed
-		},
-		sectionTitle: {
-			fontSize: 22,
-			fontWeight: 'bold',
-			marginTop: 20,
-			marginBottom: 15,
-			color: colors.text, // Themed
-		},
-		checklistItem: {
-			flexDirection: 'row',
-			alignItems: 'center',
-			marginBottom: 15,
-		},
-		checklistItemText: {
-			fontSize: 16,
-			marginLeft: 15,
-			flex: 1,
-			color: colors.text, // Themed
-		},
-		ingredientAmount: {
-			fontWeight: 'bold',
-			color: colors.primary, // Themed
-		},
-		checkedText: {
-			textDecorationLine: 'line-through',
-			color: colors.subtleText, // Themed
-		},
-		// ... (you can continue this pattern for the rest of the styles)
-		stepItem: {
-			flexDirection: 'row',
-			marginBottom: 20,
-			alignItems: 'flex-start',
-		},
-		stepNumber: { alignItems: 'center', marginRight: 15 },
-		stepNumberText: {
-			fontSize: 18,
-			fontWeight: 'bold',
-			color: colors.accent,
-			marginBottom: 5,
-		},
-		stepContent: { flex: 1 },
-		stepHeader: {
-			fontSize: 18,
-			fontWeight: 'bold',
-			marginBottom: 5,
 			color: colors.text,
+			fontSize: 40,
+			lineHeight: 46,
+			fontWeight: '600',
+			textAlign: 'center',
+			marginTop: 4,
+			fontFamily: fonts.display,
 		},
-		stepDescription: { fontSize: 16, lineHeight: 24, color: colors.subtleText },
+		actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
+		actionButton: { paddingVertical: 10 },
+		section: { paddingHorizontal: 22, paddingTop: 26, paddingBottom: 30 },
+		sectionHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 12 },
+		sectionTitle: {
+			color: colors.text,
+			fontSize: 28,
+			fontWeight: '600',
+			marginBottom: 12,
+			fontFamily: fonts.display,
+		},
+		sectionCount: { color: colors.gold, fontSize: 22, fontWeight: '600', fontFamily: fonts.display },
+		note: { color: colors.muted, fontSize: 15, fontFamily: fonts.body },
+		ingredientRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, gap: 14 },
+		checkCircle: {
+			width: 26,
+			height: 26,
+			borderRadius: 13,
+			alignItems: 'center',
+			justifyContent: 'center',
+		},
+		ingredientText: { flex: 1, color: colors.text, fontSize: 17, lineHeight: 24, fontFamily: fonts.body },
+		amount: { color: colors.primary, fontWeight: '600' },
+		done: { textDecorationLine: 'line-through', color: colors.muted },
+		stepsBand: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 26, position: 'relative' },
+		bandTop: { position: 'absolute', top: -21, left: 0, right: 0 },
+		bandSprig: { position: 'absolute', right: 14, top: 8, opacity: 0.8 },
+		bandSparkle: { position: 'absolute', right: 80, top: 22 },
+		step: { flexDirection: 'row', gap: 14, paddingVertical: 12, alignItems: 'flex-start' },
+		stepNumber: {
+			color: colors.bandGold,
+			fontSize: 34,
+			lineHeight: 38,
+			fontWeight: '600',
+			minWidth: 46,
+			fontFamily: fonts.display,
+		},
+		stepHeader: {
+			color: colors.onOlive,
+			fontSize: 19,
+			fontWeight: '600',
+			marginBottom: 4,
+			fontFamily: fonts.display,
+		},
+		stepText: { color: colors.onOlive, fontSize: 16, lineHeight: 25, fontFamily: fonts.body },
+		doneBand: { textDecorationLine: 'line-through' },
+		missingTitle: {
+			color: colors.text,
+			fontSize: 26,
+			fontWeight: '600',
+			marginTop: 10,
+			fontFamily: fonts.display,
+		},
 	});
 
 export default RecipeViewScreen;

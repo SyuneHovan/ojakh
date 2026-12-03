@@ -1,62 +1,60 @@
-// src/theme/colors.js
-
-const palette = {
-  slate: '#18252A',
-  linen: '#F5EFE6',
-  terracotta: '#8B3A1F',
-  charcoal: '#212121',
-  walnut: '#4A413A',
-  error: '#631C04',
-
-  slate100: '#23383E',
-  linen100: '#DCD1C4',
-  terracotta100: '#B95233',
-  charcoal100: '#366A73',
-  walnut100: '#6D6158',
-
-  slate200: '#2E484F',
-  linen200: '#C2B6A9',
-  terracotta200: '#D56B4A',
-  charcoal200: '#4F8992',
-  walnut200: '#8B7C71',
-  
-  slate300: '#3D5C65',
-  linen300: '#A89C8F',
-  terracotta300: '#E48A6F',
-  charcoal300: '#70A5AD',
-  walnut300: '#A99C92',
-  
-  slate400: '#52747D',
-  linen400: '#8E8276',
-  terracotta400: '#F2A994',
-  charcoal400: '#94C1C8',
-  walnut400: '#C6BDB6',
-};
-
-
+// Ojakh palette: a botanical "kitchen journal".
+// Light: aged paper, deep teal, olive, rust and gold.
+// Dark: olive-black night with cream and gold line art.
+// Every text pair below passes WCAG AA (4.5:1) where it is used for body text;
+// gold and bandGold are only used for large numerals and ornaments (3:1).
 
 export const lightTheme = {
-  background: palette.slate,
-  card: palette.walnut400,
-  text: palette.slate,
-  primary: palette.terracotta,
-  accent: palette.slate400,
-  border: '#EAE0CC', // A lighter version of the parchment/brown
-  subtleText: palette.linen400,
-  error: palette.error,
-  pasiveText: palette.slate200,
-  white: '#fff'
+  scheme: 'light',
+  background: '#F1E9D8', // aged paper
+  surface: '#FAF4E6', // cards, journal pages
+  sunk: '#E6DCC6', // inputs, unselected chips
+  text: '#2A2721', // ink
+  muted: '#5F5A4C',
+  band: '#2E5552', // deep teal headers and tab bar
+  onBand: '#F4ECDC',
+  onBandMuted: '#C3D3CC',
+  olive: '#5F6538', // steps band
+  onOlive: '#F4ECDC',
+  primary: '#A44C28', // rust buttons
+  onPrimary: '#FFF8EE',
+  gold: '#9A6F25', // ornaments and large numerals on paper
+  bandGold: '#D9B25E', // ornaments and large numerals on teal / olive
+  line: '#2E5552', // line art on paper
+  danger: '#9B2C1F',
+  check: '#5F6538',
+  overlay: 'rgba(30, 28, 22, 0.55)',
+  tints: ['#E6CF9C', '#CBD3A7', '#E4B9A2', '#BCD2CB', '#D3C4D8'],
+  tintLine: '#2A2721',
 };
 
 export const darkTheme = {
-  background: palette.slate,
-  card: palette.walnut400,
-  text: palette.parchment,
-  primary: palette.terracotta,
-  accent: palette.slate400,
-  border: '#444444',
-  subtleText: palette.linen400,
-  error: palette.error,
-  pasiveText: palette.slate200,
-  white: '#fff'
+  scheme: 'dark',
+  background: '#23241C',
+  surface: '#2E3026',
+  sunk: '#3A3C30',
+  text: '#EFE6D2',
+  muted: '#BDB49C',
+  band: '#1E3B38',
+  onBand: '#EFE6D2',
+  onBandMuted: '#AFC4BC',
+  olive: '#3F4328',
+  onOlive: '#EFE6D2',
+  primary: '#E08A60',
+  onPrimary: '#23241C',
+  gold: '#D8B263',
+  bandGold: '#D8B263',
+  line: '#D8B263',
+  danger: '#F08A7A',
+  check: '#B9C47E',
+  overlay: 'rgba(0, 0, 0, 0.6)',
+  tints: ['#4A4330', '#3C4430', '#4D3A30', '#2F4440', '#3E3646'],
+  tintLine: '#D8B263',
 };
+
+// The same category always gets the same tint.
+export function tintIndexFor(name = '') {
+  let hash = 0;
+  for (const ch of String(name)) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return hash % 5;
+}

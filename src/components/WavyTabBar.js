@@ -14,14 +14,16 @@ import TabBarWaveSvg from './TabBarWaveSvg';
 
 const { width } = Dimensions.get('window');
 
+const LABELS = { Recipes: 'Բաղադրատոմսեր', 'My Pantry': 'Մառան' };
+
 const WavyTabBar = ({ state, descriptors, navigation }) => {
-	const { colors } = useTheme();
+	const { colors, fonts } = useTheme();
 	const styles = getStyles(colors);
 
 	return (
 		<View style={styles.container}  pointerEvents="box-none">
 			<View style={{ width: width+1, height: 175 }} pointerEvents="none">
-        <TabBarWaveSvg width={width+1} height={175} color={colors.accent}/>
+        <TabBarWaveSvg width={width+1} height={175} color={colors.band}/>
 			</View>
 
 			<View style={styles.tabContainer}>
@@ -41,34 +43,35 @@ const WavyTabBar = ({ state, descriptors, navigation }) => {
 						}
 					};
 
-					let iconName;
-					if (route.name === 'Recipes') {
-						iconName = isFocused ? 'notebook' : 'notebook-outline';
-					} else if (route.name === 'My Pantry') {
-						iconName = isFocused ? 'fridge' : 'fridge-outline';
-					}
+					const label = LABELS[route.name] || route.name;
+					const tint = isFocused ? colors.onBand : colors.onBandMuted;
 
 					return (
 						<TouchableOpacity
 							key={route.key}
 							onPress={onPress}
+							accessibilityRole='tab'
+							accessibilityState={{ selected: isFocused }}
+							accessibilityLabel={label}
 							style={styles.tabButton}>
 							{route.name === 'Recipes' ? (
-								<RecipeIcon
-									color={isFocused ? colors.white : colors.pasiveText}
-								/>
+								<RecipeIcon color={tint} />
 							) : (
-								<PantryIcon
-									color={isFocused ? colors.white : colors.pasiveText}
-								/>
+								<PantryIcon color={tint} />
 							)}
 							<Text
 								style={[
 									styles.tabLabel,
-									{ color: isFocused ? colors.white : colors.pasiveText },
+									{ color: tint, fontFamily: fonts.body, fontWeight: isFocused ? '600' : '400' },
 								]}>
-								{route.name}
+								{label}
 							</Text>
+							<View
+								style={[
+									styles.dot,
+									{ backgroundColor: isFocused ? colors.bandGold : 'transparent' },
+								]}
+							/>
 						</TouchableOpacity>
 					);
 				})}
@@ -99,8 +102,9 @@ const getStyles = (colors) =>
 		},
 		tabLabel: {
 			marginTop: 4,
-			fontSize: 12,
+			fontSize: 13,
 		},
+		dot: { width: 5, height: 5, borderRadius: 3, marginTop: 4 },
 	});
 
 export default WavyTabBar;

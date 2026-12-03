@@ -1,424 +1,389 @@
 /** @format */
 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker'; // 1. Import the image picker
-import { useEffect, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Button,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+	ActivityIndicator,
+	Image,
+	KeyboardAvoidingView,
+	Platform,
+	Pressable,
+	ScrollView,
+	StyleSheet,
+	Text,
+	TextInput,
+	View,
 } from 'react-native';
 import apiClient, { EditCancelledError } from '../api/client';
 import AddIngredientModal from '../components/AddIngredientModal';
+import { Divider, Sprig } from '../components/ornaments';
+import { BOTTOM_SPACE, Button, Chip } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
 import { describeError, showAlert } from '../utils/dialogs';
 
+const pad = (n) => String(n).padStart(2, '0');
+
 const RecipeFormScreen = ({ route, navigation }) => {
-	const { colors } = useTheme();
-	const styles = getStyles(colors);
+	const { colors, fonts } = useTheme();
+	const styles = useMemo(() => getStyles(colors, fonts), [colors, fonts]);
 
 	const recipeId = route.params?.recipeId;
 	const isEditing = !!recipeId;
 
-	// --- FORM STATE ---
 	const [title, setTitle] = useState('');
 	const [category, setCategory] = useState('');
+	const [knownCategories, setKnownCategories] = useState([]);
 	const [ingredients, setIngredients] = useState([]);
 	const [steps, setSteps] = useState([{ header: '', description: '' }]);
 	const [loading, setLoading] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const [isModalVisible, setIsModalVisible] = useState(false);
-
-	// --- NEW: State for image handling ---
-	const [imageUri, setImageUri] = useState(null); // Holds the local preview URI OR the final URL
-	const [isUploading, setIsUploading] = useState(false);
+	const [imageUri, setImageUri] = useState(null);
+	const [newImageBase64, setNewImageBase64] = useState(null);
 
 	useEffect(() => {
-		if (isEditing) {
-			const fetchRecipe = async () => {
-				setLoading(true);
-				try {
-					const response = await apiClient.get(`/recipes/${recipeId}`);
-					const recipe = response.data;
-					setTitle(recipe.title);
-					setCategory(recipe.category || '');
-					setImageUri(recipe.cover_image_url || null); // Set the existing image URL
-					setIngredients(recipe.ingredients || []);
-					setSteps(
-						recipe.steps.length > 0
-							? recipe.steps
-							: [{ header: '', description: '' }]
-					);
-				} catch (error) {
-					console.error('Failed to fetch recipe for editing', error);
-				} finally {
-					setLoading(false);
-				}
-			};
-			fetchRecipe();
-		}
+		navigation.setOptions({ title: isEditing ? 'Խմբագրել' : 'Նոր բաղադրատոմս' });
+	}, [navigation, isEditing]);
+
+	useEffect(() => {
+		apiClient
+			.get('/categories')
+			.then((response) => setKnownCategories(response.data))
+			.catch(() => {});
+	}, []);
+
+	useEffect(() => {
+		if (!isEditing) return;
+		const fetchRecipe = async () => {
+			setLoading(true);
+			try {
+				const { data: recipe } = await apiClient.get(`/recipes/${recipeId}`);
+				setTitle(recipe.title);
+				setCategory(recipe.category || '');
+				setImageUri(recipe.cover_image_url || null);
+				setIngredients(recipe.ingredients || []);
+				setSteps(recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]);
+			} catch (error) {
+				console.error('Failed to fetch recipe for editing', error);
+			} finally {
+				setLoading(false);
+			}
+		};
+		fetchRecipe();
 	}, [recipeId, isEditing]);
 
-	// --- NEW: Function to open the image gallery ---
 	const handlePickImage = async () => {
-		// Ask for permission to access the media library
-		const permissionResult =
-			await ImagePicker.requestMediaLibraryPermissionsAsync();
-		if (permissionResult.granted === false) {
-			showAlert(
-				'Permission Required',
-				'You need to allow access to your photos to add an image.'
-			);
+		const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+		if (permission.granted === false) {
+			showAlert('Թոյլտուութիւն է պէտք', 'Նկար աւելացնելու համար թոյլատրիր լուսանկարների հասանելիութիւնը։');
 			return;
 		}
-
-		const pickerResult = await ImagePicker.launchImageLibraryAsync({
+		const result = await ImagePicker.launchImageLibraryAsync({
 			mediaTypes: ImagePicker.MediaTypeOptions.Images,
 			allowsEditing: true,
 			aspect: [4, 3],
-			quality: 0.5, // Compress image to reduce upload size
-			base64: true, // We need the base64 data for uploading
+			quality: 0.5,
+			base64: true,
 		});
-
-		if (!pickerResult.canceled) {
-			// The user selected an image. We save its local URI for preview.
-			setImageUri(pickerResult.assets[0].uri);
-			// We also need the base64 string to send to the API
-			// We'll prepend the necessary data URI scheme for our API to handle
-			const base64 = `data:image/jpeg;base64,${pickerResult.assets[0].base64}`;
-			// We'll store this temporarily in a state that doesn't trigger re-renders
-			// to avoid passing large strings around too much.
-			setNewImageBase64(base64);
+		if (!result.canceled) {
+			setImageUri(result.assets[0].uri);
+			setNewImageBase64(`data:image/jpeg;base64,${result.assets[0].base64}`);
 		}
 	};
-	const [newImageBase64, setNewImageBase64] = useState(null);
 
-	// --- UPDATED: The main save function ---
 	const handleSaveRecipe = async () => {
-		if (!title) {
-			showAlert('Error', 'Please enter a title for the recipe.');
+		if (!title.trim()) {
+			showAlert('Վերնագիրը պակասում է', 'Գրիր բաղադրատոմսի անունը։');
 			return;
 		}
-
-		let finalImageUrl = imageUri; // Start with the existing image URI
-
-		// 1. Check if a NEW image was selected
-		if (newImageBase64) {
-			setIsUploading(true);
-			try {
-				const filename = `${Date.now()}.jpg`;
-				const uploadResponse = await apiClient.post('/upload', {filename: filename,body: newImageBase64,});
-				finalImageUrl = uploadResponse.data.url;
-			} catch (error) {
-				if (error instanceof EditCancelledError) return;
-				console.error('Image upload failed:', error);
-				showAlert('Error', describeError('Failed to upload the image.', error));
-				setIsUploading(false);
-				return; // Stop if upload fails
-			} finally {
-				setIsUploading(false);
-			}
-    }
-
-		// 2. Create the final recipe data object with the correct image URL
-		const recipeData = {
-			title,
-			category,
-			cover_image_url: finalImageUrl,
-			ingredients,
-			steps,
-    };
-
-		// 3. Save the recipe data to our database
+		setSaving(true);
 		try {
+			let finalImageUrl = imageUri;
+			if (newImageBase64) {
+				try {
+					const upload = await apiClient.post('/upload', {
+						filename: `${Date.now()}.jpg`,
+						body: newImageBase64,
+					});
+					finalImageUrl = upload.data.url;
+				} catch (error) {
+					if (error instanceof EditCancelledError) return;
+					showAlert('Սխալ', describeError('Չյաջողուեց բեռնել նկարը։', error));
+					return;
+				}
+			}
+
+			const recipeData = {
+				title: title.trim(),
+				category: category.trim(),
+				cover_image_url: finalImageUrl,
+				ingredients,
+				steps: steps.filter((s) => s.header?.trim() || s.description?.trim()),
+			};
+
 			if (isEditing) {
 				await apiClient.put(`/recipes/${recipeId}`, recipeData);
+				navigation.goBack();
 			} else {
-				await apiClient.post('/recipes', recipeData);
+				const { data } = await apiClient.post('/recipes', recipeData);
+				navigation.replace('RecipeView', { recipeId: data.id });
 			}
-      navigation.navigate('RecipeView', { recipeId: recipeId })
 		} catch (error) {
 			if (error instanceof EditCancelledError) return;
-			console.error('Failed to save recipe:', error);
-			showAlert('Error', describeError('Failed to save the recipe.', error));
+			showAlert('Սխալ', describeError('Չյաջողուեց պահել բաղադրատոմսը։', error));
+		} finally {
+			setSaving(false);
 		}
 	};
 
-	const handleIngredientChange = (index, field, value) => {
-		const newIngredients = [...ingredients];
-		newIngredients[index][field] = value;
-		setIngredients(newIngredients);
-	};
+	const updateIngredient = (index, value) =>
+		setIngredients(ingredients.map((ing, i) => (i === index ? { ...ing, amount: value } : ing)));
+	const removeIngredient = (index) => setIngredients(ingredients.filter((_, i) => i !== index));
+	const addIngredient = (name) => setIngredients([...ingredients, { name, amount: '' }]);
 
-	const removeIngredient = (index) => {
-		const newIngredients = ingredients.filter((_, i) => i !== index);
-		setIngredients(newIngredients);
-	};
-
-	const handleAddIngredient = (ingredientName) => {
-		setIngredients([...ingredients, { name: ingredientName, amount: '' }]);
-	};
-
-	const handleStepChange = (index, field, value) => {
-		const newSteps = [...steps];
-		newSteps[index][field] = value;
-		setSteps(newSteps);
-	};
-	const addStep = () => {
-		setSteps([...steps, { header: '', description: '' }]);
-	};
-	const removeStep = (index) => {
-		setSteps(steps.filter((_, i) => i !== index));
-	};
+	const updateStep = (index, field, value) =>
+		setSteps(steps.map((step, i) => (i === index ? { ...step, [field]: value } : step)));
+	const addStep = () => setSteps([...steps, { header: '', description: '' }]);
+	const removeStep = (index) => setSteps(steps.filter((_, i) => i !== index));
 
 	if (loading) {
 		return (
-			<View style={styles.container}>
-				<ActivityIndicator
-					size='large'
-					color={colors.primary}
-				/>
+			<View style={[styles.screen, styles.center]}>
+				<ActivityIndicator size='large' color={colors.primary} />
 			</View>
 		);
 	}
 
 	return (
-		<>
-			<KeyboardAvoidingView
-				style={{ flex: 1, backgroundColor: colors.background }}
-				behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+		<View style={styles.screen}>
+			<KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
 				<ScrollView
-					style={styles.container}
 					keyboardShouldPersistTaps='handled'
-					contentContainerStyle={{ paddingBottom: 150 }}>
-					{/* --- NEW: Image Picker UI --- */}
-					<TouchableOpacity
-						style={styles.imagePicker}
-						onPress={handlePickImage}>
+					contentContainerStyle={styles.content}>
+					<Pressable
+						onPress={handlePickImage}
+						accessibilityRole='button'
+						accessibilityLabel={imageUri ? 'Փոխել լուսանկարը' : 'Աւելացնել լուսանկար'}
+						style={styles.imagePicker}>
 						{imageUri ? (
-							<Image
-								source={{ uri: imageUri }}
-								style={styles.imagePreview}
-							/>
+							<>
+								<Image source={{ uri: imageUri }} style={styles.imagePreview} />
+								<View style={styles.imageBadge}>
+									<MaterialCommunityIcons name='camera-outline' size={16} color={colors.text} />
+									<Text style={styles.imageBadgeText}>Փոխել</Text>
+								</View>
+							</>
 						) : (
 							<View style={styles.imagePlaceholder}>
-								<MaterialCommunityIcons
-									name='camera-plus-outline'
-									size={40}
-									color={colors.subtleText}
-								/>
-								<Text style={styles.imagePlaceholderText}>Add Cover Photo</Text>
+								<Sprig color={colors.gold} size={46} />
+								<Text style={styles.imagePlaceholderText}>Աւելացնել լուսանկար</Text>
+								<Text style={styles.hint}>Առանց նկարի կ՚երեւայ կատեգորիայի նկարազարդումը</Text>
 							</View>
 						)}
-					</TouchableOpacity>
+					</Pressable>
 
-					<Text style={styles.label}>Title</Text>
+					<Text style={styles.label}>Անուն</Text>
 					<TextInput
 						style={styles.input}
 						value={title}
 						onChangeText={setTitle}
+						placeholder='Օրինակ՝ տատիկի գաթան'
+						placeholderTextColor={colors.muted}
 					/>
 
-					{/* ... (rest of the form is the same) ... */}
-					<Text style={styles.label}>Category</Text>
+					<Text style={styles.label}>Կատեգորիա</Text>
 					<TextInput
 						style={styles.input}
 						value={category}
 						onChangeText={setCategory}
+						placeholder='նախաճաշ, ապուր, քաղցր…'
+						placeholderTextColor={colors.muted}
 					/>
-					<Text style={styles.sectionTitle}>Ingredients</Text>
+					{knownCategories.length > 0 ? (
+						<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipRow}>
+							{knownCategories.map((c) => (
+								<Chip key={c} label={c.toLowerCase()} selected={category === c} onPress={() => setCategory(c)} />
+							))}
+						</ScrollView>
+					) : null}
+
+					<Divider color={colors.gold} style={styles.divider} />
+
+					<Text style={styles.sectionTitle}>Բաղադրիչներ</Text>
 					{ingredients.map((ing, index) => (
-						<View
-							key={index}
-							style={styles.dynamicRow}>
-							{/* We no longer need the autocomplete here, just a simple text display */}
-							<Text style={styles.ingredientName}>{ing.name}</Text>
+						<View key={`${ing.name}-${index}`} style={styles.ingredientRow}>
+							<Text style={styles.ingredientName} numberOfLines={2}>
+								{ing.name}
+							</Text>
 							<TextInput
-								style={styles.inputAmount}
-								placeholder='Amount'
+								style={styles.amountInput}
+								placeholder='քանակ'
 								value={ing.amount}
-								onChangeText={(text) =>
-									handleIngredientChange(index, 'amount', text)
-								}
-								placeholderTextColor={colors.subtleText}
+								onChangeText={(text) => updateIngredient(index, text)}
+								placeholderTextColor={colors.muted}
+								accessibilityLabel={`${ing.name}, քանակ`}
 							/>
-							<TouchableOpacity onPress={() => removeIngredient(index)}>
-								<Text style={styles.removeText}>Remove</Text>
-							</TouchableOpacity>
+							<Pressable
+								onPress={() => removeIngredient(index)}
+								hitSlop={8}
+								accessibilityRole='button'
+								accessibilityLabel={`Հեռացնել ${ing.name}`}>
+								<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
+							</Pressable>
 						</View>
 					))}
-					{/* This button now opens the modal */}
 					<Button
-						title='Add Ingredient'
+						label='Աւելացնել բաղադրիչ'
+						icon='plus'
+						kind='secondary'
 						onPress={() => setIsModalVisible(true)}
-						color={colors.primary}
+						style={styles.addButton}
 					/>
 
-					<Text style={styles.sectionTitle}>Steps</Text>
+					<Divider color={colors.gold} style={styles.divider} />
+
+					<Text style={styles.sectionTitle}>Պատրաստում</Text>
 					{steps.map((step, index) => (
-						<View
-							key={index}
-							style={styles.dynamicSection}>
+						<View key={index} style={styles.stepCard}>
+							<View style={styles.stepHead}>
+								<Text style={styles.stepNumber}>{pad(index + 1)}</Text>
+								{steps.length > 1 ? (
+									<Pressable
+										onPress={() => removeStep(index)}
+										hitSlop={8}
+										accessibilityRole='button'
+										accessibilityLabel={`Հեռացնել քայլ ${index + 1}`}>
+										<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
+									</Pressable>
+								) : null}
+							</View>
 							<TextInput
 								style={styles.input}
-								placeholder={`Step ${index + 1} Title`}
+								placeholder='Քայլի անուն'
 								value={step.header}
-								onChangeText={(text) => handleStepChange(index, 'header', text)}
-								placeholderTextColor={colors.subtleText}
+								onChangeText={(text) => updateStep(index, 'header', text)}
+								placeholderTextColor={colors.muted}
 							/>
 							<TextInput
-								style={styles.inputMulti}
+								style={[styles.input, styles.multiline]}
 								multiline
-								placeholder='Describe the step...'
+								placeholder='Նկարագրիր, թէ ինչ անել…'
 								value={step.description}
-								onChangeText={(text) =>
-									handleStepChange(index, 'description', text)
-								}
-								placeholderTextColor={colors.subtleText}
+								onChangeText={(text) => updateStep(index, 'description', text)}
+								placeholderTextColor={colors.muted}
 							/>
-							<TouchableOpacity onPress={() => removeStep(index)}>
-								<Text style={styles.removeText}>Remove Step</Text>
-							</TouchableOpacity>
 						</View>
 					))}
-					<Button
-						title='Add Step'
-						onPress={addStep}
-						color={colors.primary}
-					/>
+					<Button label='Աւելացնել քայլ' icon='plus' kind='secondary' onPress={addStep} style={styles.addButton} />
 
-					<View style={styles.saveButton}>
-						<Button
-							title={
-								isUploading
-									? 'Uploading Image...'
-									: isEditing
-									? 'Update Recipe'
-									: 'Save Recipe'
-							}
-							onPress={handleSaveRecipe}
-							color={colors.accent}
-							disabled={isUploading}
-						/>
-					</View>
+					<Button
+						label={saving ? 'Պահուում է…' : isEditing ? 'Պահել փոփոխութիւնները' : 'Պահել բաղադրատոմսը'}
+						icon='check'
+						onPress={handleSaveRecipe}
+						disabled={saving}
+						style={styles.saveButton}
+					/>
+					<Button label='Չեղարկել' kind='ghost' onPress={() => navigation.goBack()} />
 				</ScrollView>
 			</KeyboardAvoidingView>
 
 			<AddIngredientModal
 				visible={isModalVisible}
 				onClose={() => setIsModalVisible(false)}
-				onAddIngredient={handleAddIngredient}
+				onAddIngredient={addIngredient}
 			/>
-		</>
+		</View>
 	);
 };
 
-const getStyles = (colors) =>
+const getStyles = (colors, fonts) =>
 	StyleSheet.create({
-		container: { flex: 1, padding: 16 },
-		label: {
-			fontSize: 16,
-			fontWeight: 'bold',
-			marginTop: 10,
-			marginBottom: 5,
-			color: colors.text,
-		},
-		input: {
-			height: 40,
-			borderColor: colors.border,
-			borderWidth: 1,
-			borderRadius: 5,
-			paddingHorizontal: 10,
-			marginBottom: 10,
-			color: colors.text,
-			backgroundColor: colors.card,
-		},
-
-		// --- NEW: Styles for the image picker ---
+		screen: { flex: 1, backgroundColor: colors.background },
+		center: { alignItems: 'center', justifyContent: 'center' },
+		content: { padding: 18, paddingBottom: BOTTOM_SPACE },
 		imagePicker: {
-			width: '100%',
 			height: 200,
-			backgroundColor: colors.card,
-			borderRadius: 8,
-			borderWidth: 1,
-			borderColor: colors.border,
-			justifyContent: 'center',
-			alignItems: 'center',
-			marginBottom: 20,
+			borderRadius: 22,
+			backgroundColor: colors.sunk,
 			overflow: 'hidden',
+			marginBottom: 18,
 		},
-		imagePreview: {
-			width: '100%',
-			height: '100%',
-		},
-		imagePlaceholder: {
-			alignItems: 'center',
-		},
-		imagePlaceholderText: {
-			marginTop: 8,
-			color: colors.subtleText,
-			fontSize: 16,
-		},
-
-		inputMulti: {
-			height: 80,
-			borderColor: colors.border,
-			borderWidth: 1,
-			borderRadius: 5,
-			paddingHorizontal: 10,
-			marginBottom: 10,
-			textAlignVertical: 'top',
-			color: colors.text,
-			backgroundColor: colors.card,
-		},
-		sectionTitle: {
-			fontSize: 20,
-			fontWeight: 'bold',
-			marginTop: 20,
-			marginBottom: 10,
-			borderTopWidth: 1,
-			borderTopColor: colors.border,
-			paddingTop: 20,
-			color: colors.text,
-		},
-		dynamicRow: {
+		imagePreview: { width: '100%', height: '100%' },
+		imageBadge: {
+			position: 'absolute',
+			right: 12,
+			bottom: 12,
 			flexDirection: 'row',
 			alignItems: 'center',
-			marginBottom: 10,
+			gap: 6,
+			paddingVertical: 6,
+			paddingHorizontal: 12,
+			borderRadius: 999,
+			backgroundColor: colors.surface,
 		},
-		ingredientName: {
-			flex: 1,
+		imageBadgeText: { color: colors.text, fontSize: 14, fontFamily: fonts.body },
+		imagePlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: 16 },
+		imagePlaceholderText: {
+			color: colors.text,
+			fontSize: 20,
+			fontWeight: '600',
+			fontFamily: fonts.display,
+		},
+		hint: { color: colors.muted, fontSize: 13, textAlign: 'center', fontFamily: fonts.body },
+		label: { color: colors.muted, fontSize: 14, marginBottom: 6, marginTop: 6, fontFamily: fonts.body },
+		input: {
+			minHeight: 48,
+			borderRadius: 14,
+			paddingHorizontal: 14,
+			paddingVertical: 12,
+			marginBottom: 10,
 			fontSize: 16,
 			color: colors.text,
-			marginRight: 10,
+			backgroundColor: colors.sunk,
+			fontFamily: fonts.body,
 		},
-		inputAmount: {
-			height: 40,
-			width: 120,
-			borderColor: colors.border,
-			borderWidth: 1,
-			borderRadius: 5,
-			paddingHorizontal: 10,
-			marginRight: 10,
+		multiline: { minHeight: 96, textAlignVertical: 'top' },
+		chipRow: { marginBottom: 4 },
+		divider: { alignSelf: 'center', marginVertical: 22 },
+		sectionTitle: {
 			color: colors.text,
-			backgroundColor: colors.card,
+			fontSize: 28,
+			fontWeight: '600',
+			marginBottom: 12,
+			fontFamily: fonts.display,
 		},
-		dynamicSection: {
-			marginBottom: 15,
-			padding: 10,
-			borderWidth: 1,
-			borderColor: colors.border,
-			borderRadius: 5,
+		ingredientRow: {
+			flexDirection: 'row',
+			alignItems: 'center',
+			gap: 10,
+			paddingVertical: 8,
+			paddingHorizontal: 14,
+			marginBottom: 8,
+			borderRadius: 14,
+			backgroundColor: colors.surface,
 		},
-		removeText: { color: colors.accent },
-		saveButton: { marginTop: 30, marginBottom: 50 },
+		ingredientName: { flex: 1, color: colors.text, fontSize: 16, fontFamily: fonts.body },
+		amountInput: {
+			width: 110,
+			height: 40,
+			borderRadius: 10,
+			paddingHorizontal: 10,
+			fontSize: 15,
+			color: colors.text,
+			backgroundColor: colors.sunk,
+			fontFamily: fonts.body,
+		},
+		addButton: { marginTop: 4 },
+		stepCard: { padding: 14, borderRadius: 18, backgroundColor: colors.surface, marginBottom: 12 },
+		stepHead: {
+			flexDirection: 'row',
+			justifyContent: 'space-between',
+			alignItems: 'center',
+			marginBottom: 8,
+		},
+		stepNumber: { color: colors.gold, fontSize: 28, fontWeight: '600', fontFamily: fonts.display },
+		saveButton: { marginTop: 30, marginBottom: 8 },
 	});
 
 export default RecipeFormScreen;

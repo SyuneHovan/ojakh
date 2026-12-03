@@ -1,159 +1,137 @@
-import { useEffect, useState } from 'react';
+// Pick an ingredient from the list, or add a new one.
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Button,
   FlatList,
   Modal,
+  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 import apiClient from '../api/client';
 import { useTheme } from '../context/ThemeContext';
+import { Divider } from './ornaments';
 
 const AddIngredientModal = ({ visible, onClose, onAddIngredient }) => {
-  const { colors } = useTheme();
-  const styles = getStyles(colors);
+  const { colors, fonts } = useTheme();
+  const styles = useMemo(() => getStyles(colors, fonts), [colors, fonts]);
 
-  const [masterIngredients, setMasterIngredients] = useState([]);
+  const [allIngredients, setAllIngredients] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [filteredIngredients, setFilteredIngredients] = useState([]);
 
-  // Fetch the master list of ingredients when the modal becomes visible
   useEffect(() => {
-    if (visible) {
-      const fetchIngredients = async () => {
-        try {
-          const response = await apiClient.get('/ingredients');
-          setMasterIngredients(response.data);
-          setFilteredIngredients(response.data);
-        } catch (error) {
-          console.error("Failed to fetch ingredients for modal", error);
-        }
-      };
-      fetchIngredients();
-    }
+    if (!visible) return;
+    apiClient
+      .get('/ingredients')
+      .then((response) => setAllIngredients(response.data))
+      .catch((error) => console.error('Failed to fetch ingredients for modal', error));
   }, [visible]);
 
-  // Filter the list as the user types
-  useEffect(() => {
-    if (searchTerm === '') {
-      setFilteredIngredients(masterIngredients);
-    } else {
-      const filtered = masterIngredients.filter(ingredient =>
-        ingredient.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setFilteredIngredients(filtered);
-    }
-  }, [searchTerm, masterIngredients]);
+  const term = searchTerm.trim();
+  const filtered = useMemo(
+    () =>
+      term
+        ? allIngredients.filter((i) => i.toLowerCase().includes(term.toLowerCase()))
+        : allIngredients,
+    [term, allIngredients]
+  );
+  const isNew = term.length > 0 && !filtered.some((i) => i.toLowerCase() === term.toLowerCase());
 
-  const handleSelectIngredient = (ingredientName) => {
-    onAddIngredient(ingredientName); // Send the selected ingredient back to the form
-    setSearchTerm(''); // Reset for next time
-    onClose(); // Close the modal
-  };
-
-  const handleAddNewIngredient = () => {
-    if (searchTerm.trim().length > 0) {
-      onAddIngredient(searchTerm.trim()); // Send the new custom ingredient back
-      setSearchTerm('');
-      onClose();
-    }
+  const pick = (name) => {
+    onAddIngredient(name);
+    setSearchTerm('');
+    onClose();
   };
 
   return (
-    <Modal
-      animationType="slide"
-      transparent={false}
-      visible={visible}
-      onRequestClose={onClose}
-    >
-      <SafeAreaView style={styles.modalContainer}>
-        <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Add Ingredient</Text>
-            <Button title="Cancel" onPress={onClose} color={colors.accent} />
+    <Modal animationType='slide' visible={visible} onRequestClose={onClose}>
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Աւելացնել բաղադրիչ</Text>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole='button' accessibilityLabel='Փակել'>
+            <MaterialCommunityIcons name='close' size={24} color={colors.text} />
+          </Pressable>
         </View>
-        
-        <TextInput
-          style={styles.searchBar}
-          placeholder="Search for an ingredient..."
-          placeholderTextColor={colors.subtleText}
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-        />
+        <Divider color={colors.gold} style={{ alignSelf: 'center', marginBottom: 8 }} />
+
+        <View style={styles.searchWrap}>
+          <MaterialCommunityIcons name='magnify' size={22} color={colors.muted} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder='Փնտրել կամ գրել նորը…'
+            placeholderTextColor={colors.muted}
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            autoFocus
+            onSubmitEditing={() => (isNew ? pick(term) : filtered[0] && pick(filtered[0]))}
+          />
+        </View>
 
         <FlatList
-          data={filteredIngredients}
+          data={filtered}
           keyExtractor={(item) => item}
-          renderItem={({ item }) => (
-            <TouchableOpacity style={styles.listItem} onPress={() => handleSelectIngredient(item)}>
-              <Text style={styles.listItemText}>{item}</Text>
-            </TouchableOpacity>
-          )}
-          ListFooterComponent={
-            // Show this button only if the search term doesn't exactly match any item
-            searchTerm.length > 0 && !filteredIngredients.some(ing => ing.toLowerCase() === searchTerm.toLowerCase()) ? (
-              <TouchableOpacity style={[styles.listItem, styles.addNewButton]} onPress={handleAddNewIngredient}>
-                <Text style={styles.addNewButtonText}>+ Add "{searchTerm}" as a new ingredient</Text>
-              </TouchableOpacity>
+          keyboardShouldPersistTaps='handled'
+          ListHeaderComponent={
+            isNew ? (
+              <Pressable style={styles.newRow} onPress={() => pick(term)} accessibilityRole='button'>
+                <MaterialCommunityIcons name='plus' size={20} color={colors.onPrimary} />
+                <Text style={styles.newRowText}>Աւելացնել «{term}»</Text>
+              </Pressable>
             ) : null
           }
+          renderItem={({ item }) => (
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surface }]}
+              onPress={() => pick(item)}
+              accessibilityRole='button'>
+              <Text style={styles.rowText}>{item}</Text>
+            </Pressable>
+          )}
         />
       </SafeAreaView>
     </Modal>
   );
 };
 
-const getStyles = (colors) => StyleSheet.create({
-    modalContainer: {
-        flex: 1,
-        backgroundColor: colors.background,
+const getStyles = (colors, fonts) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 18,
+      paddingTop: 16,
+      paddingBottom: 6,
     },
-    modalHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
+    title: { color: colors.text, fontSize: 28, fontWeight: '600', fontFamily: fonts.display },
+    searchWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 16,
+      marginBottom: 10,
+      paddingHorizontal: 16,
+      borderRadius: 999,
+      backgroundColor: colors.sunk,
     },
-    modalTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: colors.text,
+    searchInput: { flex: 1, height: 48, fontSize: 16, color: colors.text, fontFamily: fonts.body },
+    row: { paddingVertical: 14, paddingHorizontal: 18, marginHorizontal: 8, borderRadius: 12 },
+    rowText: { color: colors.text, fontSize: 17, fontFamily: fonts.body },
+    newRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginHorizontal: 16,
+      marginBottom: 8,
+      padding: 14,
+      borderRadius: 14,
+      backgroundColor: colors.primary,
     },
-    searchBar: {
-        height: 40,
-        borderWidth: 1,
-        borderColor: colors.border,
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        margin: 16,
-        backgroundColor: colors.card,
-        fontSize: 16,
-        color: colors.text,
-    },
-    listItem: {
-        paddingVertical: 15,
-        paddingHorizontal: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-    },
-    listItemText: {
-        fontSize: 18,
-        color: colors.text,
-    },
-    addNewButton: {
-        backgroundColor: colors.primary,
-    },
-    addNewButtonText: {
-        fontSize: 16,
-        color: colors.card,
-        fontWeight: 'bold',
-    },
-});
+    newRowText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600', fontFamily: fonts.body },
+  });
 
 export default AddIngredientModal;

@@ -1,26 +1,60 @@
-// src/context/ThemeContext.js
-
-import { createContext, useContext } from 'react';
-import { useColorScheme } from 'react-native';
+// Theme: follows the phone or browser setting until the person picks
+// light or dark with the toggle. On the web the choice is remembered.
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { Platform, useColorScheme } from 'react-native';
 import { darkTheme, lightTheme } from '../theme/colors';
+import { fonts } from '../theme/fonts';
 
-// Create the context
-export const ThemeContext = createContext();
+const STORAGE_KEY = 'ojakh-theme';
 
-// Create the provider component
+function readStoredMode() {
+  if (Platform.OS !== 'web') return null;
+  try {
+    const value = window.localStorage.getItem(STORAGE_KEY);
+    return value === 'light' || value === 'dark' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeMode(mode) {
+  if (Platform.OS !== 'web') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+    // Storage can be unavailable; the choice still lasts for this visit.
+  }
+}
+
+export const ThemeContext = createContext({
+  scheme: 'light',
+  colors: lightTheme,
+  fonts,
+  toggleTheme: () => {},
+});
+
 export const ThemeProvider = ({ children }) => {
-  // Get the system's current color scheme (light or dark)
-  const scheme = useColorScheme();
+  const systemScheme = useColorScheme();
+  const [chosen, setChosen] = useState(readStoredMode);
+  const scheme = chosen || (systemScheme === 'dark' ? 'dark' : 'light');
 
-  // Select our theme object based on the system scheme
-  const theme = scheme === 'dark' ? darkTheme : lightTheme;
+  const toggleTheme = useCallback(() => {
+    const next = scheme === 'dark' ? 'light' : 'dark';
+    setChosen(next);
+    storeMode(next);
+  }, [scheme]);
 
-  return (
-    <ThemeContext.Provider value={{ scheme, colors: theme }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({
+      scheme,
+      colors: scheme === 'dark' ? darkTheme : lightTheme,
+      fonts,
+      toggleTheme,
+    }),
+    [scheme, toggleTheme]
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 };
 
-// Create a custom hook to easily use the theme context
 export const useTheme = () => useContext(ThemeContext);

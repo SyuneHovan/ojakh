@@ -1,50 +1,43 @@
-# Welcome to your Expo app 👋
+# Օջախ (Ojakh)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A family recipe book: browse recipes, cook from a checklist, and find what to cook from what is in your pantry. One Expo (React Native) codebase runs as a website on Vercel and as iOS/Android apps.
 
-## Get started
+Live site: https://ojakh-two.vercel.app
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npx expo start          # press w for the web, or scan the QR code with Expo Go
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Build the website
 
-## Learn more
+```bash
+npx expo export --platform web   # writes the site to dist/
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Vercel runs this on every push to `main` (see `vercel.json`).
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Where things are
 
-## Join the community
+| What | Where |
+| --- | --- |
+| Colours (light and dark) | `src/theme/colors.js` |
+| Fonts | `src/theme/fonts.js` — Noto Serif Armenian (condensed) for headings, Noto Sans Armenian for text |
+| Line art (dragonfly, sprigs, torn edges, dish drawings) | `src/components/ornaments.js` |
+| Buttons, chips, recipe covers | `src/components/ui.js` |
+| Screens | `src/screens/` |
+| API client and admin password | `src/api/` |
 
-Join our community of developers creating universal apps.
+The look is a botanical kitchen journal: aged paper, deep teal, olive, rust and gold, with a light/dark toggle in the header. Recipes without a photo show a drawing for their category.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Backend and editing
+
+Data comes from the `aghbyur` API (`https://aghbyur.vercel.app/ojakh`). On the web the site proxies `/ojakh/*` to it, so no CORS setup is needed.
+
+Reading is open. Adding, editing and deleting ask for the admin password, which is the `OJAKH_ADMIN_KEY` environment variable of the aghbyur project on Vercel.
+
+## Fonts on phones
+
+The website loads the fonts from Google Fonts. The phone apps use the system font for now; to bundle the same fonts, install `@expo-google-fonts/noto-serif-armenian` and `@expo-google-fonts/noto-sans-armenian` and load them with `useFonts`.
