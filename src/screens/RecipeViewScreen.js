@@ -176,12 +176,12 @@ const RecipeViewScreen = ({ route, navigation }) => {
 											<MaterialCommunityIcons name='check' size={16} color={colors.surface} />
 										) : null}
 									</View>
-									<Text style={[styles.ingredientText, done && styles.done]}>
+									<View style={styles.ingredientText}>
+										<Text style={[styles.ingredientName, done && styles.done]}>{ingredient.name}</Text>
 										{ingredient.amount ? (
-											<Text style={styles.amount}>{ingredient.amount} </Text>
+											<Text style={[styles.amount, done && styles.done]}>{ingredient.amount}</Text>
 										) : null}
-										{ingredient.name}
-									</Text>
+									</View>
 								</Pressable>
 							);
 						})
@@ -279,8 +279,9 @@ const getStyles = (colors, fonts) =>
 			alignItems: 'center',
 			justifyContent: 'center',
 		},
-		ingredientText: { flex: 1, color: colors.text, fontSize: 17, lineHeight: 24, fontFamily: fonts.body },
-		amount: { color: colors.primary, fontWeight: '600' },
+		ingredientText: { flex: 1 },
+		ingredientName: { color: colors.text, fontSize: 17, lineHeight: 24, fontWeight: '600', fontFamily: fonts.body },
+		amount: { color: colors.muted, fontSize: 15, lineHeight: 21, fontFamily: fonts.body },
 		done: { textDecorationLine: 'line-through', color: colors.muted },
 		stepsBand: { paddingHorizontal: 22, paddingTop: 22, paddingBottom: 22, marginTop: 12, position: 'relative' },
 		bandTop: { position: 'absolute', top: -13, left: 0, right: 0 },

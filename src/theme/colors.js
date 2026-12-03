@@ -42,7 +42,7 @@ export const darkTheme = {
   onBandMuted: '#AFC4BC',
   olive: '#3F4328',
   onOlive: '#EFE6D2',
-  primary: '#E08A60',
+  primary: '#D4864A', // warm terracotta, AA on background and surface
   onPrimary: '#23241C',
   gold: '#D8B263',
   bandGold: '#D8B263',
