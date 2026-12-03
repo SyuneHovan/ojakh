@@ -20,6 +20,7 @@ import AddIngredientModal from '../components/AddIngredientModal';
 import { Divider, Sprig } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, Chip } from '../components/ui';
 import { normalizeTag, tagsOf } from '../utils/categories';
+import GrowingTextInput from '../components/GrowingTextInput';
 import { useTheme } from '../context/ThemeContext';
 import { describeError, showAlert } from '../utils/dialogs';
 
@@ -319,9 +320,8 @@ const RecipeFormScreen = ({ route, navigation }) => {
 								onChangeText={(text) => updateStep(index, 'header', text)}
 								placeholderTextColor={colors.muted}
 							/>
-							<TextInput
+							<GrowingTextInput
 								style={[styles.input, styles.multiline]}
-								multiline
 								placeholder='Նկարագրիր, թէ ինչ անել…'
 								value={step.description}
 								onChangeText={(text) => updateStep(index, 'description', text)}
@@ -356,9 +356,8 @@ const RecipeFormScreen = ({ route, navigation }) => {
 								onChangeText={(text) => updateNote(index, 'header', text)}
 								placeholderTextColor={colors.muted}
 							/>
-							<TextInput
+							<GrowingTextInput
 								style={[styles.input, styles.multiline]}
-								multiline
 								placeholder='• Սառնարանում՝ 1 շաբաթ'
 								value={note.description}
 								onChangeText={(text) => updateNote(index, 'description', text)}
@@ -451,7 +450,7 @@ const getStyles = (colors, fonts) =>
 			backgroundColor: colors.sunk,
 			fontFamily: fonts.body,
 		},
-		multiline: { minHeight: 96, textAlignVertical: 'top' },
+		multiline: { textAlignVertical: 'top' },
 		chipRow: { marginBottom: 4 },
 		divider: { alignSelf: 'center', marginVertical: 22 },
 		sectionTitle: {
