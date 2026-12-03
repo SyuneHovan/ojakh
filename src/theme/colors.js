@@ -1,6 +1,6 @@
 // Ojakh palette: a botanical "kitchen journal".
 // Light: aged paper, deep teal, olive, rust and gold.
-// Dark: warm coffee-ink night with cream and gold line art.
+// Dark: deep teal night with cream and gold line art.
 // Every text pair below passes WCAG AA (4.5:1) where it is used for body text;
 // gold and bandGold are only used for large numerals and ornaments (3:1).
 
@@ -32,9 +32,9 @@ export const lightTheme = {
 
 export const darkTheme = {
   scheme: 'dark',
-  background: '#201B17', // warm coffee-ink night
-  surface: '#2C2621',
-  sunk: '#3A322B',
+  background: '#142220', // deep teal night
+  surface: '#1E2E2B',
+  sunk: '#2A3B38',
   text: '#EFE6D2',
   muted: '#BDB49C',
   band: '#1E3B38',
@@ -43,7 +43,7 @@ export const darkTheme = {
   olive: '#3F4328',
   onOlive: '#EFE6D2',
   primary: '#D4864A', // warm terracotta, AA on background and surface
-  onPrimary: '#201B17',
+  onPrimary: '#142220',
   gold: '#D8B263',
   bandGold: '#D8B263',
   line: '#D8B263',
@@ -52,7 +52,7 @@ export const darkTheme = {
   overlay: 'rgba(0, 0, 0, 0.6)',
   tints: ['#4A4330', '#3C4430', '#4D3A30', '#2F4440', '#3E3646'],
   tintLine: '#D8B263',
-  fringe: '#4A3F36',
+  fringe: '#34473F',
   tape: '#8C7A4E',
 };
 
