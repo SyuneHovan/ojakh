@@ -16,6 +16,29 @@ import RecipeListScreen from './src/screens/RecipeListScreen';
 import RecipeViewScreen from './src/screens/RecipeViewScreen';
 import { loadWebFonts } from './src/theme/fonts';
 
+// Web addresses for each screen. Without this, moving between screens on the web
+// never adds a browser-history entry, so the browser's Back button leaves the site.
+const linking = {
+	prefixes: [],
+	config: {
+		screens: {
+			Recipes: {
+				initialRouteName: 'Recipes',
+				screens: {
+					Recipes: {
+						path: '',
+						parse: { searchResults: (value) => (value ? value.split(',') : undefined) },
+						stringify: { searchResults: (value) => (Array.isArray(value) ? value.join(',') : String(value ?? '')) },
+					},
+					RecipeView: { path: 'recipe/:recipeId', parse: { recipeId: Number } },
+					RecipeForm: { path: 'edit/:recipeId?', parse: { recipeId: Number } },
+				},
+			},
+			'My Pantry': 'pantry',
+		},
+	},
+};
+
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
@@ -73,7 +96,10 @@ const AppContent = () => {
 	);
 
 	return (
-		<NavigationContainer theme={navTheme} documentTitle={{ formatter: () => 'Օջախ — տան համերը' }}>
+		<NavigationContainer
+			theme={navTheme}
+			linking={Platform.OS === 'web' ? linking : undefined}
+			documentTitle={{ formatter: () => 'Օջախ — տան համերը' }}>
 			<MainTabNavigator />
 			<AdminKeyPrompt />
 		</NavigationContainer>
