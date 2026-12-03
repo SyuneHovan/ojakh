@@ -19,7 +19,7 @@ import {
 import apiClient, { EditCancelledError } from '../api/client';
 import AddIngredientModal from '../components/AddIngredientModal';
 import { useTheme } from '../context/ThemeContext';
-import { showAlert } from '../utils/dialogs';
+import { describeError, showAlert } from '../utils/dialogs';
 
 const RecipeFormScreen = ({ route, navigation }) => {
 	const { colors } = useTheme();
@@ -119,7 +119,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 			} catch (error) {
 				if (error instanceof EditCancelledError) return;
 				console.error('Image upload failed:', error);
-				showAlert('Error', 'Failed to upload the image.');
+				showAlert('Error', describeError('Failed to upload the image.', error));
 				setIsUploading(false);
 				return; // Stop if upload fails
 			} finally {
@@ -147,7 +147,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 		} catch (error) {
 			if (error instanceof EditCancelledError) return;
 			console.error('Failed to save recipe:', error);
-			showAlert('Error', 'Failed to save the recipe.');
+			showAlert('Error', describeError('Failed to save the recipe.', error));
 		}
 	};
 

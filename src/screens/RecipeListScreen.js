@@ -19,7 +19,7 @@ import apiClient, { EditCancelledError } from '../api/client';
 import FlotingButton from '../components/FlotingButton';
 import AddRecipeIcon from '../components/icons/AddRecipeIcon';
 import { useTheme } from '../context/ThemeContext';
-import { confirmAction, showAlert } from '../utils/dialogs';
+import { confirmAction, describeError, showAlert } from '../utils/dialogs';
 
 const RecipeListScreen = ({ route }) => {
 	const { colors, scheme } = useTheme();
@@ -96,7 +96,7 @@ const RecipeListScreen = ({ route }) => {
 		} catch (error) {
 			if (error instanceof EditCancelledError) return;
 			console.error('Failed to delete recipe:', error);
-			showAlert('Error', 'Failed to delete the recipe.');
+			showAlert('Error', describeError('Failed to delete the recipe.', error));
 		}
 	};
 

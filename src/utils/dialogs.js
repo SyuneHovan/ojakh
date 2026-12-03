@@ -11,6 +11,19 @@ export function showAlert(title, message) {
   Alert.alert(title, message);
 }
 
+// Adds the server's reason to an error message, e.g.
+// "Failed to delete the recipe. (401: Wrong or missing admin password.)"
+export function describeError(baseMessage, error) {
+  const status = error?.response?.status;
+  const data = error?.response?.data;
+  const reason =
+    (data && typeof data === 'object' && data.error) ||
+    (typeof data === 'string' && data.length < 200 && data) ||
+    error?.message;
+  if (status) return `${baseMessage} (${status}${reason ? `: ${reason}` : ''})`;
+  return reason ? `${baseMessage} (${reason})` : baseMessage;
+}
+
 // Resolves with true if the person confirms, false otherwise.
 export function confirmAction(title, message, confirmText = 'OK') {
   if (Platform.OS === 'web') {
