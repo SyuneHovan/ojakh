@@ -2,12 +2,11 @@
 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
 	ActivityIndicator,
 	Platform,
-	Pressable,
-	ScrollView,
+	Animated,
 	StyleSheet,
 	Text,
 	View,
@@ -17,6 +16,7 @@ import apiClient, { EditCancelledError } from '../api/client';
 import { Divider, Sparkle, Sprig, Tape, TornEdge } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
 import { tagsOf } from '../utils/categories';
+import { FadeIn, Pop, PressScale, useReducedMotion } from '../components/motion';
 import { useTheme } from '../context/ThemeContext';
 import { confirmAction, describeError, showAlert } from '../utils/dialogs';
 
@@ -27,6 +27,8 @@ const RecipeViewScreen = ({ route, navigation }) => {
 	const { colors, fonts } = useTheme();
 	const styles = useMemo(() => getStyles(colors, fonts), [colors, fonts]);
 	const insets = useSafeAreaInsets();
+	const reduced = useReducedMotion();
+	const scrollY = useRef(new Animated.Value(0)).current;
 
 	const [recipe, setRecipe] = useState(null);
 	const [loading, setLoading] = useState(true);
@@ -78,16 +80,14 @@ const RecipeViewScreen = ({ route, navigation }) => {
 	};
 
 	const backButton = (
-		<Pressable
+		<PressScale
 			onPress={goBack}
 			accessibilityRole='button'
 			accessibilityLabel='Վերադառնալ'
-			style={({ pressed }) => [
-				styles.backButton,
-				{ top: Math.max(insets.top, 12) + 4, opacity: pressed ? 0.7 : 1 },
-			]}>
+			scaleTo={0.88}
+			style={[styles.backButton, { top: Math.max(insets.top, 12) + 4 }]}>
 			<MaterialCommunityIcons name='arrow-left' size={22} color={colors.text} />
-		</Pressable>
+		</PressScale>
 	);
 
 	if (loading) {
@@ -117,18 +117,48 @@ const RecipeViewScreen = ({ route, navigation }) => {
 
 	return (
 		<View style={styles.container}>
-			<ScrollView contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}>
-				<View>
-					<RecipeCover
-						uri={recipe.cover_image_url}
-						category={recipe.category}
-						height={Platform.OS === 'web' ? 300 : 270}
-						radius={0}
-					/>
+			<Animated.ScrollView
+				contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
+				scrollEventThrottle={16}
+				onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+					useNativeDriver: Platform.OS !== 'web',
+				})}>
+				<View style={{ overflow: 'hidden' }}>
+					{/* The cover drifts a little slower than the page: a soft parallax. */}
+					<Animated.View
+						style={
+							reduced
+								? null
+								: {
+										transform: [
+											{
+												translateY: scrollY.interpolate({
+													inputRange: [-200, 0, 400],
+													outputRange: [-100, 0, 160],
+													extrapolate: 'clamp',
+												}),
+											},
+											{
+												scale: scrollY.interpolate({
+													inputRange: [-200, 0],
+													outputRange: [1.4, 1],
+													extrapolate: 'clamp',
+												}),
+											},
+										],
+								  }
+						}>
+						<RecipeCover
+							uri={recipe.cover_image_url}
+							category={recipe.category}
+							height={Platform.OS === 'web' ? 300 : 270}
+							radius={0}
+						/>
+					</Animated.View>
 					<TornEdge to={colors.background} fringe={colors.fringe} height={16} style={styles.heroEdge} />
 				</View>
 
-				<View style={styles.titleBlock}>
+				<FadeIn style={styles.titleBlock}>
 					<Text style={styles.eyebrow}>
 						{tagsOf(recipe).join('  ·  ') || 'բաղադրատոմս'}
 					</Text>
@@ -152,9 +182,9 @@ const RecipeViewScreen = ({ route, navigation }) => {
 							style={styles.actionButton}
 						/>
 					</View>
-				</View>
+				</FadeIn>
 
-				<View style={styles.section}>
+				<FadeIn delay={120} style={styles.section}>
 					<View style={styles.sectionHead}>
 						<Text style={styles.sectionTitle}>Բաղադրիչներ</Text>
 						<Text style={styles.sectionCount}>{ingredients.length}</Text>
@@ -165,20 +195,21 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						ingredients.map((ingredient, index) => {
 							const done = checkedIngredients.includes(index);
 							return (
-								<Pressable
+								<PressScale
 									key={index}
 									onPress={() => toggle(checkedIngredients, setCheckedIngredients, index)}
 									accessibilityRole='checkbox'
 									accessibilityState={{ checked: done }}
+									scaleTo={0.98}
 									style={styles.ingredientRow}>
 									<View
 										style={[
 											styles.checkCircle,
 											{ backgroundColor: done ? colors.check : colors.sunk },
 										]}>
-										{done ? (
-											<MaterialCommunityIcons name='check' size={16} color={colors.surface} />
-										) : null}
+										<Pop active={done}>
+											{done ? <MaterialCommunityIcons name='check' size={16} color={colors.surface} /> : null}
+										</Pop>
 									</View>
 									<View style={styles.ingredientText}>
 										<Text style={[styles.ingredientName, done && styles.done]}>{ingredient.name}</Text>
@@ -186,11 +217,11 @@ const RecipeViewScreen = ({ route, navigation }) => {
 											<Text style={[styles.amount, done && styles.done]}>{ingredient.amount}</Text>
 										) : null}
 									</View>
-								</Pressable>
+								</PressScale>
 							);
 						})
 					)}
-				</View>
+				</FadeIn>
 
 				<View style={[styles.stepsBand, { backgroundColor: colors.olive }]}>
 					<TornEdge from={colors.background} to={colors.olive} fringe={colors.fringe} height={14} style={styles.bandTop} />
@@ -203,11 +234,12 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						steps.map((step, index) => {
 							const done = checkedSteps.includes(index);
 							return (
-								<Pressable
+								<PressScale
 									key={index}
 									onPress={() => toggle(checkedSteps, setCheckedSteps, index)}
 									accessibilityRole='checkbox'
 									accessibilityState={{ checked: done }}
+									scaleTo={0.98}
 									style={[styles.step, done && { opacity: 0.55 }]}>
 									<Text style={styles.stepNumber}>{pad(index + 1)}</Text>
 									<View style={{ flex: 1 }}>
@@ -220,10 +252,10 @@ const RecipeViewScreen = ({ route, navigation }) => {
 											</Text>
 										) : null}
 									</View>
-									{done ? (
-										<MaterialCommunityIcons name='check' size={20} color={colors.bandGold} />
-									) : null}
-								</Pressable>
+									<Pop active={done}>
+										{done ? <MaterialCommunityIcons name='check' size={20} color={colors.bandGold} /> : null}
+									</Pop>
+								</PressScale>
 							);
 						})
 					)}
@@ -275,7 +307,7 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						))}
 					</View>
 				) : null}
-			</ScrollView>
+			</Animated.ScrollView>
 			{backButton}
 		</View>
 	);

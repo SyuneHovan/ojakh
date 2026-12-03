@@ -7,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import PantryIcon from './icons/PantryIcon';
 import RecipeIcon from './icons/RecipeIcon';
 import { TornEdge } from './ornaments';
+import { Pop } from './motion';
 
 const LABELS = { Recipes: 'Բաղադրատոմսեր', 'My Pantry': 'Մառան' };
 
@@ -43,11 +44,13 @@ const WavyTabBar = ({ state, navigation }) => {
 							accessibilityState={{ selected: isFocused }}
 							accessibilityLabel={label}
 							style={styles.tab}>
-							{route.name === 'Recipes' ? (
-								<RecipeIcon color={tint} size={26} />
-							) : (
-								<PantryIcon color={tint} size={26} />
-							)}
+							<Pop active={isFocused}>
+								{route.name === 'Recipes' ? (
+									<RecipeIcon color={tint} size={26} />
+								) : (
+									<PantryIcon color={tint} size={26} />
+								)}
+							</Pop>
 							<Text
 								numberOfLines={1}
 								style={[

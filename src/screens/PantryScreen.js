@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
 	ActivityIndicator,
 	FlatList,
-	Pressable,
 	StyleSheet,
 	Text,
 	TextInput,
@@ -15,6 +14,7 @@ import apiClient from '../api/client';
 import { Sprig } from '../components/ornaments';
 import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, FloatingButton } from '../components/ui';
+import { Pop, PressScale } from '../components/motion';
 import { useTheme } from '../context/ThemeContext';
 import { showAlert } from '../utils/dialogs';
 
@@ -78,15 +78,17 @@ const PantryScreen = ({ navigation }) => {
 			{myPantry.length > 0 ? (
 				<View style={styles.selectedRow}>
 					{myPantry.map((name) => (
-						<Pressable
-							key={name}
-							onPress={() => toggle(name)}
-							accessibilityRole='button'
-							accessibilityLabel={`Հանել ${name}`}
-							style={styles.selectedChip}>
-							<Text style={styles.selectedChipText}>{name}</Text>
-							<MaterialCommunityIcons name='close' size={14} color={colors.onPrimary} />
-						</Pressable>
+						<Pop key={name} active appear>
+							<PressScale
+								onPress={() => toggle(name)}
+								accessibilityRole='button'
+								accessibilityLabel={`Հանել ${name}`}
+								scaleTo={0.9}
+								style={styles.selectedChip}>
+								<Text style={styles.selectedChipText}>{name}</Text>
+								<MaterialCommunityIcons name='close' size={14} color={colors.onPrimary} />
+							</PressScale>
+						</Pop>
 					))}
 				</View>
 			) : null}
@@ -104,23 +106,20 @@ const PantryScreen = ({ navigation }) => {
 				renderItem={({ item }) => {
 					const selected = myPantry.includes(item);
 					return (
-						<Pressable
+						<PressScale
 							onPress={() => toggle(item)}
 							accessibilityRole='checkbox'
 							accessibilityState={{ checked: selected }}
-							style={({ pressed }) => [
-								styles.row,
-								selected && { backgroundColor: colors.surface },
-								{ opacity: pressed ? 0.75 : 1 },
-							]}>
+							scaleTo={0.98}
+							style={[styles.row, selected && { backgroundColor: colors.surface }]}>
 							<View
 								style={[styles.check, { backgroundColor: selected ? colors.check : colors.sunk }]}>
-								{selected ? (
-									<MaterialCommunityIcons name='check' size={16} color={colors.surface} />
-								) : null}
+								<Pop active={selected}>
+									{selected ? <MaterialCommunityIcons name='check' size={16} color={colors.surface} /> : null}
+								</Pop>
 							</View>
 							<Text style={[styles.rowText, selected && styles.rowTextSelected]}>{item}</Text>
-						</Pressable>
+						</PressScale>
 					);
 				}}
 				ListEmptyComponent={

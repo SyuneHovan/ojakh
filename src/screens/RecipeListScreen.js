@@ -18,6 +18,7 @@ import { Divider, Dragonfly, Tape, TornEdge } from '../components/ornaments';
 import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, Chip, FloatingButton, RecipeCover } from '../components/ui';
 import { normalizeTag, tagsOf } from '../utils/categories';
+import { FadeIn, Hover, PressScale } from '../components/motion';
 import { useTheme } from '../context/ThemeContext';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -86,11 +87,10 @@ const RecipeListScreen = ({ route }) => {
 	// Each card is a scrap of paper: a taped photo and a torn bottom edge,
 	// tilted very slightly, alternating left and right.
 	const renderRecipeItem = ({ item, index }) => (
-		<Pressable
-			style={({ pressed }) => [
-				styles.cardWrap,
-				{ transform: [{ rotate: index % 2 ? '0.6deg' : '-0.6deg' }], opacity: pressed ? 0.85 : 1 },
-			]}
+		<FadeIn delay={Math.min(index, 8) * 70} style={styles.cardWrap}>
+		<PressScale
+			scaleTo={0.96}
+			style={{ transform: [{ rotate: index % 2 ? '0.6deg' : '-0.6deg' }] }}
 			onPress={() => navigation.navigate('RecipeView', { recipeId: item.id })}
 			accessibilityRole='button'
 			accessibilityLabel={item.title}>
@@ -113,7 +113,8 @@ const RecipeListScreen = ({ route }) => {
 				</View>
 			</View>
 			<TornEdge to={colors.background} from={colors.surface} height={10} />
-		</Pressable>
+		</PressScale>
+		</FadeIn>
 	);
 
 	const header = (
@@ -175,7 +176,9 @@ const RecipeListScreen = ({ route }) => {
 		<ActivityIndicator size='large' color={colors.primary} style={{ marginTop: 40 }} />
 	) : (
 		<View style={styles.empty}>
-			<Dragonfly color={colors.gold} size={72} />
+			<Hover>
+				<Dragonfly color={colors.gold} size={72} />
+			</Hover>
 			<Text style={styles.emptyTitle}>
 				{loadError ? 'Չյաջողուեց բեռնել' : 'Այստեղ դեռ ոչինչ չկայ'}
 			</Text>

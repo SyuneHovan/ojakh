@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { tintIndexFor } from '../theme/colors';
 import { CategoryArt } from './ornaments';
+import { FadeIn, PressScale } from './motion';
 
 // The recipe photo, or a drawing for its category when there is no photo.
 export const RecipeCover = ({ uri, category, height = 110, radius = 16, style }) => {
@@ -24,14 +25,12 @@ export const RecipeCover = ({ uri, category, height = 110, radius = 16, style })
 export const Chip = ({ label, selected, onPress }) => {
   const { colors, fonts } = useTheme();
   return (
-    <Pressable
+    <PressScale
       onPress={onPress}
       accessibilityRole='button'
       accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => [
-        styles.chip,
-        { backgroundColor: selected ? colors.primary : colors.sunk, opacity: pressed ? 0.8 : 1 },
-      ]}>
+      scaleTo={0.92}
+      style={[styles.chip, { backgroundColor: selected ? colors.primary : colors.sunk }]}>
       <Text
         style={[
           styles.chipText,
@@ -39,7 +38,7 @@ export const Chip = ({ label, selected, onPress }) => {
         ]}>
         {label}
       </Text>
-    </Pressable>
+    </PressScale>
   );
 };
 
@@ -63,21 +62,17 @@ export const ThemeToggle = ({ color }) => {
 export const FloatingButton = ({ label, icon = 'plus', onPress, muted = false }) => {
   const { colors, fonts } = useTheme();
   return (
-    <Pressable
+    <FadeIn delay={250} distance={30} duration={460} style={styles.fabWrap}>
+    <PressScale
       onPress={onPress}
       accessibilityRole='button'
-      style={({ pressed }) => [
-        styles.fab,
-        {
-          backgroundColor: muted ? colors.sunk : colors.primary,
-          opacity: pressed ? 0.85 : 1,
-        },
-      ]}>
+      style={[styles.fab, styles.fabInWrap, { backgroundColor: muted ? colors.sunk : colors.primary }]}>
       <MaterialCommunityIcons name={icon} size={20} color={muted ? colors.text : colors.onPrimary} />
       <Text style={[styles.fabText, { color: muted ? colors.text : colors.onPrimary, fontFamily: fonts.body }]}>
         {label}
       </Text>
-    </Pressable>
+    </PressScale>
+    </FadeIn>
   );
 };
 
@@ -91,18 +86,16 @@ export const Button = ({ label, onPress, kind = 'primary', icon, disabled, style
     danger: { bg: 'transparent', fg: colors.danger },
   }[kind];
   return (
-    <Pressable
+    <PressScale
       onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       accessibilityRole='button'
       accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: palette.bg, opacity: disabled ? 0.6 : pressed ? 0.85 : 1 },
-        style,
-      ]}>
+      scaleTo={0.96}
+      style={[styles.button, { backgroundColor: palette.bg, opacity: disabled ? 0.6 : 1 }, style]}>
       {icon ? <MaterialCommunityIcons name={icon} size={18} color={palette.fg} /> : null}
       <Text style={[styles.buttonText, { color: palette.fg, fontFamily: fonts.body }]}>{label}</Text>
-    </Pressable>
+    </PressScale>
   );
 };
 
@@ -118,6 +111,8 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 15, fontWeight: '500' },
   iconButton: { padding: 6 },
+  fabWrap: { position: 'absolute', right: 16, bottom: 100, zIndex: 9 },
+  fabInWrap: { position: 'relative', right: 0, bottom: 0 },
   fab: {
     position: 'absolute',
     right: 16,

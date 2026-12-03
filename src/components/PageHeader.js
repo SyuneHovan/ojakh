@@ -1,6 +1,7 @@
 // The teal journal header: line art, and a torn paper edge at the bottom.
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Hover } from './motion';
 import { useTheme } from '../context/ThemeContext';
 import { Dragonfly, Sparkle, Sprig, TornEdge } from './ornaments';
 import { ThemeToggle } from './ui';
@@ -14,7 +15,9 @@ const PageHeader = ({ eyebrow, title, subtitle, compact = false }) => {
     <View>
       <View style={[styles.band, { backgroundColor: colors.band, paddingTop: top + 6 }]}>
         <Sprig color={colors.onBandMuted} size={compact ? 58 : 76} flip style={styles.sprig} />
-        <Dragonfly color={colors.bandGold} size={compact ? 44 : 56} style={styles.dragonfly} />
+        <Hover style={styles.dragonflyPos}>
+          <Dragonfly color={colors.bandGold} size={compact ? 44 : 56} style={styles.dragonfly} />
+        </Hover>
         <Sparkle color={colors.bandGold} size={9} style={styles.sparkle} />
 
         <View style={styles.topRow}>
@@ -49,7 +52,8 @@ const styles = StyleSheet.create({
   titleCompact: { fontSize: 30, lineHeight: 38 },
   subtitle: { fontSize: 15, lineHeight: 21, marginTop: 2, maxWidth: '68%' },
   sprig: { position: 'absolute', right: 6, bottom: 0, opacity: 0.7 },
-  dragonfly: { position: 'absolute', right: 74, top: 44, transform: [{ rotate: '-20deg' }] },
+  dragonflyPos: { position: 'absolute', right: 74, top: 44 },
+  dragonfly: { transform: [{ rotate: '-20deg' }] },
   sparkle: { position: 'absolute', right: 150, top: 52 },
 });
 
