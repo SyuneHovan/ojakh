@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import apiClient, { EditCancelledError } from '../api/client';
-import { Divider, Sparkle, Sprig, TornEdge } from '../components/ornaments';
+import { Divider, Sparkle, Sprig, Tape, TornEdge } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
 import { useTheme } from '../context/ThemeContext';
 import { confirmAction, describeError, showAlert } from '../utils/dialogs';
@@ -110,6 +110,9 @@ const RecipeViewScreen = ({ route, navigation }) => {
 
 	const ingredients = recipe.ingredients || [];
 	const steps = recipe.steps || [];
+	const notes = (Array.isArray(recipe.notes) ? recipe.notes : []).filter(
+		(n) => n?.header?.trim() || n?.description?.trim()
+	);
 
 	return (
 		<View style={styles.container}>
@@ -225,6 +228,52 @@ const RecipeViewScreen = ({ route, navigation }) => {
 					)}
 				</View>
 				<TornEdge from={colors.olive} to={colors.background} fringe={colors.fringe} height={14} style={{ marginTop: -1 }} />
+
+				{notes.length > 0 ? (
+					<View style={styles.notesSection}>
+						<View style={styles.sectionHead}>
+							<Text style={styles.sectionTitle}>Նշումներ</Text>
+							<Sparkle color={colors.gold} size={12} />
+						</View>
+						{notes.map((note, index) => (
+							<View
+								key={index}
+								style={[
+									styles.noteCard,
+									{
+										backgroundColor: colors.tints[index % colors.tints.length],
+										transform: [{ rotate: index % 2 ? '0.6deg' : '-0.6deg' }],
+									},
+								]}>
+								<Tape
+									color={colors.tape}
+									width={58}
+									rotate={index % 2 ? 5 : -5}
+									style={[styles.noteTape, index % 2 ? { right: 28 } : { left: 28 }]}
+								/>
+								{note.header?.trim() ? <Text style={styles.noteHeader}>{note.header.trim()}</Text> : null}
+								{(note.description || '')
+									.split('\n')
+									.map((line) => line.trim())
+									.filter(Boolean)
+									.map((line, i) => {
+										const bullet = /^[•\-–*]\s*/.test(line);
+										const text = line.replace(/^[•\-–*]\s*/, '');
+										return bullet ? (
+											<View key={i} style={styles.noteBulletRow}>
+												<Text style={styles.noteBullet}>✦</Text>
+												<Text style={[styles.noteText, { flex: 1 }]}>{text}</Text>
+											</View>
+										) : (
+											<Text key={i} style={styles.noteText}>
+												{text}
+											</Text>
+										);
+									})}
+							</View>
+						))}
+					</View>
+				) : null}
 			</ScrollView>
 			{backButton}
 		</View>
@@ -246,6 +295,27 @@ const getStyles = (colors, fonts) =>
 			backgroundColor: colors.surface,
 			zIndex: 5,
 		},
+		notesSection: { paddingHorizontal: 22, paddingTop: 22 },
+		noteCard: {
+			position: 'relative',
+			borderRadius: 6,
+			paddingHorizontal: 18,
+			paddingTop: 20,
+			paddingBottom: 16,
+			marginTop: 18,
+			marginBottom: 4,
+		},
+		noteTape: { position: 'absolute', top: -9 },
+		noteHeader: {
+			color: colors.tintLine,
+			fontSize: 19,
+			fontWeight: '600',
+			fontFamily: fonts.display,
+			marginBottom: 6,
+		},
+		noteText: { color: colors.text, fontSize: 16, lineHeight: 24, fontFamily: fonts.body, marginTop: 2 },
+		noteBulletRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 2 },
+		noteBullet: { color: colors.tintLine, fontSize: 12, lineHeight: 24 },
 		heroEdge: { position: 'absolute', bottom: -1, left: 0, right: 0 },
 		titleBlock: { paddingHorizontal: 22, paddingTop: 8, alignItems: 'center' },
 		eyebrow: { color: colors.muted, fontSize: 15, fontFamily: fonts.body },

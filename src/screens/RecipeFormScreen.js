@@ -36,6 +36,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	const [knownCategories, setKnownCategories] = useState([]);
 	const [ingredients, setIngredients] = useState([]);
 	const [steps, setSteps] = useState([{ header: '', description: '' }]);
+	const [notes, setNotes] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [isModalVisible, setIsModalVisible] = useState(false);
@@ -64,6 +65,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				setImageUri(recipe.cover_image_url || null);
 				setIngredients(recipe.ingredients || []);
 				setSteps(recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]);
+				setNotes(Array.isArray(recipe.notes) ? recipe.notes : []);
 			} catch (error) {
 				console.error('Failed to fetch recipe for editing', error);
 			} finally {
@@ -120,6 +122,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				cover_image_url: finalImageUrl,
 				ingredients,
 				steps: steps.filter((s) => s.header?.trim() || s.description?.trim()),
+				notes: notes.filter((n) => n.header?.trim() || n.description?.trim()),
 			};
 
 			if (isEditing) {
@@ -146,6 +149,11 @@ const RecipeFormScreen = ({ route, navigation }) => {
 		setSteps(steps.map((step, i) => (i === index ? { ...step, [field]: value } : step)));
 	const addStep = () => setSteps([...steps, { header: '', description: '' }]);
 	const removeStep = (index) => setSteps(steps.filter((_, i) => i !== index));
+
+	const updateNote = (index, field, value) =>
+		setNotes(notes.map((note, i) => (i === index ? { ...note, [field]: value } : note)));
+	const addNote = () => setNotes([...notes, { header: '', description: '' }]);
+	const removeNote = (index) => setNotes(notes.filter((_, i) => i !== index));
 
 	if (loading) {
 		return (
@@ -277,6 +285,43 @@ const RecipeFormScreen = ({ route, navigation }) => {
 					))}
 					<Button label='Աւելացնել քայլ' icon='plus' kind='secondary' onPress={addStep} style={styles.addButton} />
 
+					<Divider color={colors.gold} style={styles.divider} />
+
+					<Text style={styles.sectionTitle}>Նշումներ</Text>
+					<Text style={styles.hint}>
+						Ըստ ցանկութեան՝ խորհուրդներ, փոփոխութիւններ, պահպանում։ Տողը «•»-ով սկսիր՝ կէտանիշ լինելու համար։
+					</Text>
+					{notes.map((note, index) => (
+						<View key={index} style={styles.stepCard}>
+							<View style={styles.stepHead}>
+								<MaterialCommunityIcons name='note-text-outline' size={22} color={colors.gold} />
+								<Pressable
+									onPress={() => removeNote(index)}
+									hitSlop={8}
+									accessibilityRole='button'
+									accessibilityLabel={`Հեռացնել նշում ${index + 1}`}>
+									<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
+								</Pressable>
+							</View>
+							<TextInput
+								style={styles.input}
+								placeholder='Վերնագիր, օր.՝ Պահպանում'
+								value={note.header}
+								onChangeText={(text) => updateNote(index, 'header', text)}
+								placeholderTextColor={colors.muted}
+							/>
+							<TextInput
+								style={[styles.input, styles.multiline]}
+								multiline
+								placeholder='• Սառնարանում՝ 1 շաբաթ'
+								value={note.description}
+								onChangeText={(text) => updateNote(index, 'description', text)}
+								placeholderTextColor={colors.muted}
+							/>
+						</View>
+					))}
+					<Button label='Աւելացնել նշում' icon='plus' kind='secondary' onPress={addNote} style={styles.addButton} />
+
 					<Button
 						label={saving ? 'Պահուում է…' : isEditing ? 'Պահել փոփոխութիւնները' : 'Պահել բաղադրատոմսը'}
 						icon='check'
@@ -331,6 +376,7 @@ const getStyles = (colors, fonts) =>
 			fontFamily: fonts.display,
 		},
 		hint: { color: colors.muted, fontSize: 13, textAlign: 'center', fontFamily: fonts.body },
+		hint: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 10, fontFamily: fonts.body },
 		label: { color: colors.muted, fontSize: 14, marginBottom: 6, marginTop: 6, fontFamily: fonts.body },
 		input: {
 			minHeight: 48,
