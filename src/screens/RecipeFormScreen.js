@@ -5,7 +5,6 @@ import * as ImagePicker from 'expo-image-picker'; // 1. Import the image picker
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Button,
   Image,
   KeyboardAvoidingView,
@@ -20,6 +19,7 @@ import {
 import apiClient, { EditCancelledError } from '../api/client';
 import AddIngredientModal from '../components/AddIngredientModal';
 import { useTheme } from '../context/ThemeContext';
+import { showAlert } from '../utils/dialogs';
 
 const RecipeFormScreen = ({ route, navigation }) => {
 	const { colors } = useTheme();
@@ -72,7 +72,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 		const permissionResult =
 			await ImagePicker.requestMediaLibraryPermissionsAsync();
 		if (permissionResult.granted === false) {
-			Alert.alert(
+			showAlert(
 				'Permission Required',
 				'You need to allow access to your photos to add an image.'
 			);
@@ -103,7 +103,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	// --- UPDATED: The main save function ---
 	const handleSaveRecipe = async () => {
 		if (!title) {
-			Alert.alert('Error', 'Please enter a title for the recipe.');
+			showAlert('Error', 'Please enter a title for the recipe.');
 			return;
 		}
 
@@ -119,7 +119,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 			} catch (error) {
 				if (error instanceof EditCancelledError) return;
 				console.error('Image upload failed:', error);
-				Alert.alert('Error', 'Failed to upload the image.');
+				showAlert('Error', 'Failed to upload the image.');
 				setIsUploading(false);
 				return; // Stop if upload fails
 			} finally {
@@ -147,7 +147,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 		} catch (error) {
 			if (error instanceof EditCancelledError) return;
 			console.error('Failed to save recipe:', error);
-			Alert.alert('Error', 'Failed to save the recipe.');
+			showAlert('Error', 'Failed to save the recipe.');
 		}
 	};
 

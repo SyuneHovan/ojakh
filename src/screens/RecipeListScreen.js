@@ -5,7 +5,6 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import {
 	ActivityIndicator,
-	Alert,
 	FlatList,
 	Image,
 	SafeAreaView,
@@ -20,6 +19,7 @@ import apiClient, { EditCancelledError } from '../api/client';
 import FlotingButton from '../components/FlotingButton';
 import AddRecipeIcon from '../components/icons/AddRecipeIcon';
 import { useTheme } from '../context/ThemeContext';
+import { confirmAction, showAlert } from '../utils/dialogs';
 
 const RecipeListScreen = ({ route }) => {
 	const { colors, scheme } = useTheme();
@@ -81,30 +81,23 @@ const RecipeListScreen = ({ route }) => {
 		setFilteredRecipes(recipes);
 	}, [searchTerm, selectedCategory, allRecipes]);
 
-	const handleDelete = (recipeId) => {
-		Alert.alert(
+	const handleDelete = async (recipeId) => {
+		const confirmed = await confirmAction(
 			'Delete Recipe',
 			'Are you sure you want to permanently delete this recipe?',
-			[
-				{ text: 'Cancel', style: 'cancel' },
-				{
-					text: 'Delete',
-					onPress: async () => {
-						try {
-							await apiClient.delete(`/recipes/${recipeId}`);
-							setAllRecipes((prevRecipes) =>
-								prevRecipes.filter((recipe) => recipe.id !== recipeId)
-							);
-						} catch (error) {
-							if (error instanceof EditCancelledError) return;
-							console.error('Failed to delete recipe:', error);
-							Alert.alert('Error', 'Failed to delete the recipe.');
-						}
-					},
-					style: 'destructive',
-				},
-			]
+			'Delete'
 		);
+		if (!confirmed) return;
+		try {
+			await apiClient.delete(`/recipes/${recipeId}`);
+			setAllRecipes((prevRecipes) =>
+				prevRecipes.filter((recipe) => recipe.id !== recipeId)
+			);
+		} catch (error) {
+			if (error instanceof EditCancelledError) return;
+			console.error('Failed to delete recipe:', error);
+			showAlert('Error', 'Failed to delete the recipe.');
+		}
 	};
 
 	const handleSelectCategory = (category) => {
