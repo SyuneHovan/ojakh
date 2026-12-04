@@ -7,6 +7,7 @@ import {
 	ActivityIndicator,
 	Platform,
 	Animated,
+	RefreshControl,
 	StyleSheet,
 	Text,
 	View,
@@ -17,6 +18,7 @@ import { Divider, Sparkle, Sprig, Tape, TornEdge } from '../components/ornaments
 import { BOTTOM_SPACE, Button, RecipeCover } from '../components/ui';
 import { tagsOf } from '../utils/categories';
 import { FadeIn, Pop, PressScale, useReducedMotion } from '../components/motion';
+import PullToRefresh from '../components/PullToRefresh';
 import { useTheme } from '../context/ThemeContext';
 import { confirmAction, describeError, showAlert } from '../utils/dialogs';
 
@@ -56,6 +58,19 @@ const RecipeViewScreen = ({ route, navigation }) => {
 			};
 		}, [recipeId])
 	);
+
+	const [refreshing, setRefreshing] = useState(false);
+	const refresh = async () => {
+		setRefreshing(true);
+		try {
+			const response = await apiClient.get(`/recipes/${recipeId}`);
+			setRecipe(response.data);
+		} catch (error) {
+			console.error('Failed to refresh recipe', error);
+		} finally {
+			setRefreshing(false);
+		}
+	};
 
 	const toggle = (list, setList, index) =>
 		setList(list.includes(index) ? list.filter((i) => i !== index) : [...list, index]);
@@ -117,9 +132,15 @@ const RecipeViewScreen = ({ route, navigation }) => {
 
 	return (
 		<View style={styles.container}>
+			<PullToRefresh onRefresh={refresh} />
 			<Animated.ScrollView
 				contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
 				scrollEventThrottle={16}
+				refreshControl={
+					Platform.OS === 'web' ? undefined : (
+						<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
+					)
+				}
 				onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
 					useNativeDriver: Platform.OS !== 'web',
 				})}>

@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
 	ActivityIndicator,
 	FlatList,
+	Platform,
+	RefreshControl,
 	StyleSheet,
 	Text,
 	TextInput,
@@ -15,6 +17,7 @@ import { Sprig } from '../components/ornaments';
 import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, FloatingButton } from '../components/ui';
 import { Pop, PressScale } from '../components/motion';
+import PullToRefresh from '../components/PullToRefresh';
 import { useTheme } from '../context/ThemeContext';
 import { showAlert } from '../utils/dialogs';
 
@@ -27,13 +30,23 @@ const PantryScreen = ({ navigation }) => {
 	const [loading, setLoading] = useState(true);
 	const [searchTerm, setSearchTerm] = useState('');
 
-	useEffect(() => {
+	const loadIngredients = () =>
 		apiClient
 			.get('/ingredients')
 			.then((response) => setAllIngredients(response.data))
 			.catch((error) => console.error('Failed to fetch ingredients', error))
 			.finally(() => setLoading(false));
+
+	useEffect(() => {
+		loadIngredients();
 	}, []);
+
+	const [refreshing, setRefreshing] = useState(false);
+	const refresh = async () => {
+		setRefreshing(true);
+		await loadIngredients();
+		setRefreshing(false);
+	};
 
 	const visible = useMemo(() => {
 		const term = searchTerm.trim().toLowerCase();
@@ -97,12 +110,18 @@ const PantryScreen = ({ navigation }) => {
 
 	return (
 		<View style={styles.container}>
+			<PullToRefresh onRefresh={refresh} />
 			<FlatList
 				data={loading ? [] : visible}
 				keyExtractor={(item) => item}
 				ListHeaderComponent={header}
 				contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
 				keyboardShouldPersistTaps='handled'
+				refreshControl={
+					Platform.OS === 'web' ? undefined : (
+						<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
+					)
+				}
 				renderItem={({ item }) => {
 					const selected = myPantry.includes(item);
 					return (

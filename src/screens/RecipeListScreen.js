@@ -8,6 +8,8 @@ import {
 	FlatList,
 	Pressable,
 	ScrollView,
+	Platform,
+	RefreshControl,
 	StyleSheet,
 	Text,
 	TextInput,
@@ -19,6 +21,7 @@ import PageHeader from '../components/PageHeader';
 import { BOTTOM_SPACE, Chip, FloatingButton, RecipeCover } from '../components/ui';
 import { normalizeTag, tagsOf } from '../utils/categories';
 import { FadeIn, Hover, PressScale } from '../components/motion';
+import PullToRefresh from '../components/PullToRefresh';
 import { useTheme } from '../context/ThemeContext';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -69,6 +72,31 @@ const RecipeListScreen = ({ route }) => {
 		load();
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isFocused, searchResults, pantryMatch]);
+
+	// Pull to refresh: load the same list again (the pantry search, if one is on).
+	const [refreshing, setRefreshing] = useState(false);
+	const refresh = async () => {
+		setRefreshing(true);
+		try {
+			if (pantryMatch) {
+				const response = await apiClient.post('/recipes/find-by-ingredients', { myIngredients: pantryMatch });
+				setAllRecipes(response.data);
+			} else {
+				const [recipesResponse, categoriesResponse] = await Promise.all([
+					apiClient.get('/recipes'),
+					apiClient.get('/categories'),
+				]);
+				setAllRecipes(recipesResponse.data);
+				setCategories(categoriesResponse.data);
+			}
+			setLoadError(false);
+		} catch (error) {
+			console.error('Error refreshing recipes:', error);
+			setLoadError(true);
+		} finally {
+			setRefreshing(false);
+		}
+	};
 
 	const filteredRecipes = useMemo(() => {
 		const term = searchTerm.trim().toLowerCase();
@@ -194,12 +222,18 @@ const RecipeListScreen = ({ route }) => {
 
 	return (
 		<View style={styles.container}>
+			<PullToRefresh onRefresh={refresh} />
 			<FlatList
 				data={loading ? [] : filteredRecipes}
 				renderItem={renderRecipeItem}
 				keyExtractor={(item) => String(item.id)}
 				numColumns={2}
 				ListHeaderComponent={header}
+				refreshControl={
+					Platform.OS === 'web' ? undefined : (
+						<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
+					)
+				}
 				ListEmptyComponent={empty}
 				columnWrapperStyle={styles.row}
 				contentContainerStyle={{ paddingBottom: BOTTOM_SPACE }}
