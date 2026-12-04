@@ -95,7 +95,7 @@ const RecipeListScreen = ({ route }) => {
 			accessibilityRole='button'
 			accessibilityLabel={item.title}>
 			<View style={styles.card}>
-				<RecipeCover uri={item.cover_image_url} category={item.category} height={112} radius={3} />
+				<RecipeCover uri={item.cover_image_url} position={item.cover_position} category={item.category} height={112} radius={3} />
 				<Tape color={colors.tape} rotate={index % 2 ? 5 : -5} style={styles.tape} />
 				<View style={styles.cardText}>
 					<Text style={styles.cardNumber} numberOfLines={1}>

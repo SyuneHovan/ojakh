@@ -5,7 +5,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useState } from 'react';
 import {
 	ActivityIndicator,
-	Image,
 	KeyboardAvoidingView,
 	Platform,
 	Pressable,
@@ -21,6 +20,8 @@ import { Divider, Sprig } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, Chip } from '../components/ui';
 import { normalizeTag, tagsOf } from '../utils/categories';
 import GrowingTextInput from '../components/GrowingTextInput';
+import CoverEditor from '../components/CoverEditor';
+import { DEFAULT_POSITION, normalizePosition } from '../components/CoverImage';
 import { useTheme } from '../context/ThemeContext';
 import { describeError, showAlert } from '../utils/dialogs';
 
@@ -45,6 +46,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	const [isModalVisible, setIsModalVisible] = useState(false);
 	const [imageUri, setImageUri] = useState(null);
 	const [newImageBase64, setNewImageBase64] = useState(null);
+	const [coverPosition, setCoverPosition] = useState(DEFAULT_POSITION);
 
 	useEffect(() => {
 		navigation.setOptions({ title: isEditing ? 'Խմբագրել' : 'Նոր բաղադրատոմս' });
@@ -66,6 +68,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				setTitle(recipe.title);
 				setCategories(tagsOf(recipe).map(normalizeTag));
 				setImageUri(recipe.cover_image_url || null);
+				setCoverPosition(normalizePosition(recipe.cover_position));
 				setIngredients(recipe.ingredients || []);
 				setSteps(recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]);
 				setNotes(Array.isArray(recipe.notes) ? recipe.notes : []);
@@ -86,14 +89,13 @@ const RecipeFormScreen = ({ route, navigation }) => {
 		}
 		const result = await ImagePicker.launchImageLibraryAsync({
 			mediaTypes: ImagePicker.MediaTypeOptions.Images,
-			allowsEditing: true,
-			aspect: [4, 3],
 			quality: 0.5,
 			base64: true,
 		});
 		if (!result.canceled) {
 			setImageUri(result.assets[0].uri);
 			setNewImageBase64(`data:image/jpeg;base64,${result.assets[0].base64}`);
+			setCoverPosition(DEFAULT_POSITION);
 		}
 	};
 
@@ -125,6 +127,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				categories: allTags,
 				category: allTags[0] || '',
 				cover_image_url: finalImageUrl,
+				cover_position: finalImageUrl ? coverPosition : null,
 				ingredients,
 				steps: steps.filter((s) => s.header?.trim() || s.description?.trim()),
 				notes: notes.filter((n) => n.header?.trim() || n.description?.trim()),
@@ -197,27 +200,26 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				<ScrollView
 					keyboardShouldPersistTaps='handled'
 					contentContainerStyle={styles.content}>
+					{imageUri ? (
+						<CoverEditor
+							uri={imageUri}
+							position={coverPosition}
+							onChange={setCoverPosition}
+							onReplace={handlePickImage}
+						/>
+					) : (
 					<Pressable
 						onPress={handlePickImage}
 						accessibilityRole='button'
-						accessibilityLabel={imageUri ? 'Փոխել լուսանկարը' : 'Աւելացնել լուսանկար'}
+						accessibilityLabel='Աւելացնել լուսանկար'
 						style={styles.imagePicker}>
-						{imageUri ? (
-							<>
-								<Image source={{ uri: imageUri }} style={styles.imagePreview} />
-								<View style={styles.imageBadge}>
-									<MaterialCommunityIcons name='camera-outline' size={16} color={colors.text} />
-									<Text style={styles.imageBadgeText}>Փոխել</Text>
-								</View>
-							</>
-						) : (
 							<View style={styles.imagePlaceholder}>
 								<Sprig color={colors.gold} size={46} />
 								<Text style={styles.imagePlaceholderText}>Աւելացնել լուսանկար</Text>
 								<Text style={styles.hint}>Առանց նկարի կ՚երեւայ կատեգորիայի նկարազարդումը</Text>
 							</View>
-						)}
 					</Pressable>
+					)}
 
 					<Text style={styles.label}>Անուն</Text>
 					<TextInput

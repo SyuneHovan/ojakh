@@ -150,6 +150,7 @@ const RecipeViewScreen = ({ route, navigation }) => {
 						}>
 						<RecipeCover
 							uri={recipe.cover_image_url}
+							position={recipe.cover_position}
 							category={recipe.category}
 							height={Platform.OS === 'web' ? 300 : 270}
 							radius={0}

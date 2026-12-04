@@ -1,19 +1,20 @@
 // Small shared pieces of the Ojakh interface.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { tintIndexFor } from '../theme/colors';
 import { CategoryArt } from './ornaments';
 import { FadeIn, PressScale } from './motion';
+import CoverImage from './CoverImage';
 
 // The recipe photo, or a drawing for its category when there is no photo.
-export const RecipeCover = ({ uri, category, height = 110, radius = 16, style }) => {
+export const RecipeCover = ({ uri, position, category, height = 110, radius = 16, style }) => {
   const { colors } = useTheme();
   const tint = colors.tints[tintIndexFor(category)];
   return (
     <View style={[{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: tint }, style]}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
+        <CoverImage uri={uri} position={position} />
       ) : (
         <CategoryArt category={category} background={tint} line={colors.tintLine} height={height} />
       )}
