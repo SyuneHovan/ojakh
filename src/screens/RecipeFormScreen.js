@@ -19,6 +19,7 @@ import AddIngredientModal from '../components/AddIngredientModal';
 import { Divider, Sprig } from '../components/ornaments';
 import { BOTTOM_SPACE, Button, Chip } from '../components/ui';
 import { normalizeTag, tagsOf } from '../utils/categories';
+import ItemControls, { moveItem, withKey, withoutKey } from '../components/ItemControls';
 import GrowingTextInput from '../components/GrowingTextInput';
 import CoverEditor from '../components/CoverEditor';
 import { DEFAULT_POSITION, normalizePosition } from '../components/CoverImage';
@@ -26,6 +27,25 @@ import { useTheme } from '../context/ThemeContext';
 import { describeError, showAlert } from '../utils/dialogs';
 
 const pad = (n) => String(n).padStart(2, '0');
+
+// A recipe can hold each ingredient once: the same name twice becomes one line
+// with both amounts ("100 գ + 50 գ"), in the place of the first.
+const mergeDuplicates = (list) => {
+	const out = [];
+	const byName = new Map();
+	for (const ing of list) {
+		const key = ing.name.toLowerCase();
+		const prev = byName.get(key);
+		if (prev) {
+			prev.amount = [prev.amount, ing.amount].filter((a) => a && a.trim()).join(' + ');
+		} else {
+			const copy = { ...ing };
+			byName.set(key, copy);
+			out.push(copy);
+		}
+	}
+	return out;
+};
 
 const RecipeFormScreen = ({ route, navigation }) => {
 	const { colors, fonts } = useTheme();
@@ -39,7 +59,7 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	const [categoryInput, setCategoryInput] = useState('');
 	const [knownCategories, setKnownCategories] = useState([]);
 	const [ingredients, setIngredients] = useState([]);
-	const [steps, setSteps] = useState([{ header: '', description: '' }]);
+	const [steps, setSteps] = useState([withKey({ header: '', description: '' })]);
 	const [notes, setNotes] = useState([]);
 	const [loading, setLoading] = useState(false);
 	const [saving, setSaving] = useState(false);
@@ -69,9 +89,9 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				setCategories(tagsOf(recipe).map(normalizeTag));
 				setImageUri(recipe.cover_image_url || null);
 				setCoverPosition(normalizePosition(recipe.cover_position));
-				setIngredients(recipe.ingredients || []);
-				setSteps(recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]);
-				setNotes(Array.isArray(recipe.notes) ? recipe.notes : []);
+				setIngredients((recipe.ingredients || []).map(withKey));
+				setSteps((recipe.steps?.length > 0 ? recipe.steps : [{ header: '', description: '' }]).map(withKey));
+				setNotes((Array.isArray(recipe.notes) ? recipe.notes : []).map(withKey));
 			} catch (error) {
 				console.error('Failed to fetch recipe for editing', error);
 			} finally {
@@ -128,9 +148,14 @@ const RecipeFormScreen = ({ route, navigation }) => {
 				category: allTags[0] || '',
 				cover_image_url: finalImageUrl,
 				cover_position: finalImageUrl ? coverPosition : null,
-				ingredients,
-				steps: steps.filter((s) => s.header?.trim() || s.description?.trim()),
-				notes: notes.filter((n) => n.header?.trim() || n.description?.trim()),
+				ingredients: mergeDuplicates(
+					ingredients
+						.map(withoutKey)
+						.map((ing) => ({ ...ing, name: (ing.name || '').trim() }))
+						.filter((ing) => ing.name)
+				),
+				steps: steps.map(withoutKey).filter((s) => s.header?.trim() || s.description?.trim()),
+				notes: notes.map(withoutKey).filter((n) => n.header?.trim() || n.description?.trim()),
 			};
 
 			if (isEditing) {
@@ -171,20 +196,23 @@ const RecipeFormScreen = ({ route, navigation }) => {
 	const tagSuggestions = knownTags.filter((c) => !categories.includes(c) && (!typed || c.includes(typed)));
 	const newTag = typed && !knownTags.includes(typed) && !categories.includes(typed) ? typed : '';
 
-	const updateIngredient = (index, value) =>
-		setIngredients(ingredients.map((ing, i) => (i === index ? { ...ing, amount: value } : ing)));
+	const updateIngredient = (index, field, value) =>
+		setIngredients(ingredients.map((ing, i) => (i === index ? { ...ing, [field]: value } : ing)));
 	const removeIngredient = (index) => setIngredients(ingredients.filter((_, i) => i !== index));
-	const addIngredient = (name) => setIngredients([...ingredients, { name, amount: '' }]);
+	const addIngredient = (name) => setIngredients([...ingredients, withKey({ name, amount: '' })]);
+	const moveIngredient = (index, dir) => setIngredients(moveItem(ingredients, index, dir));
 
 	const updateStep = (index, field, value) =>
 		setSteps(steps.map((step, i) => (i === index ? { ...step, [field]: value } : step)));
-	const addStep = () => setSteps([...steps, { header: '', description: '' }]);
+	const addStep = () => setSteps([...steps, withKey({ header: '', description: '' })]);
 	const removeStep = (index) => setSteps(steps.filter((_, i) => i !== index));
+	const moveStep = (index, dir) => setSteps(moveItem(steps, index, dir));
 
 	const updateNote = (index, field, value) =>
 		setNotes(notes.map((note, i) => (i === index ? { ...note, [field]: value } : note)));
-	const addNote = () => setNotes([...notes, { header: '', description: '' }]);
+	const addNote = () => setNotes([...notes, withKey({ header: '', description: '' })]);
 	const removeNote = (index) => setNotes(notes.filter((_, i) => i !== index));
+	const moveNote = (index, dir) => setNotes(moveItem(notes, index, dir));
 
 	if (loading) {
 		return (
@@ -269,25 +297,33 @@ const RecipeFormScreen = ({ route, navigation }) => {
 
 					<Text style={styles.sectionTitle}>Բաղադրիչներ</Text>
 					{ingredients.map((ing, index) => (
-						<View key={`${ing.name}-${index}`} style={styles.ingredientRow}>
-							<Text style={styles.ingredientName} numberOfLines={2}>
-								{ing.name}
-							</Text>
-							<TextInput
-								style={styles.amountInput}
-								placeholder='քանակ'
-								value={ing.amount}
-								onChangeText={(text) => updateIngredient(index, text)}
-								placeholderTextColor={colors.muted}
-								accessibilityLabel={`${ing.name}, քանակ`}
+						<View key={ing._key || index} style={styles.ingredientRow}>
+							<View style={styles.ingredientFields}>
+								<TextInput
+									style={styles.ingredientNameInput}
+									placeholder='բաղադրիչ'
+									value={ing.name}
+									onChangeText={(text) => updateIngredient(index, 'name', text)}
+									placeholderTextColor={colors.muted}
+									accessibilityLabel={`Բաղադրիչ ${index + 1}, անուն`}
+								/>
+								<GrowingTextInput
+									minHeight={40}
+									style={styles.amountInput}
+									placeholder='քանակ'
+									value={ing.amount}
+									onChangeText={(text) => updateIngredient(index, 'amount', text)}
+									placeholderTextColor={colors.muted}
+									accessibilityLabel={`${ing.name || 'Բաղադրիչ'}, քանակ`}
+								/>
+							</View>
+							<ItemControls
+								index={index}
+								count={ingredients.length}
+								onMove={moveIngredient}
+								onRemove={removeIngredient}
+								name={ing.name || `բաղադրիչ ${index + 1}`}
 							/>
-							<Pressable
-								onPress={() => removeIngredient(index)}
-								hitSlop={8}
-								accessibilityRole='button'
-								accessibilityLabel={`Հեռացնել ${ing.name}`}>
-								<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
-							</Pressable>
 						</View>
 					))}
 					<Button
@@ -302,18 +338,17 @@ const RecipeFormScreen = ({ route, navigation }) => {
 
 					<Text style={styles.sectionTitle}>Պատրաստում</Text>
 					{steps.map((step, index) => (
-						<View key={index} style={styles.stepCard}>
+						<View key={step._key || index} style={styles.stepCard}>
 							<View style={styles.stepHead}>
 								<Text style={styles.stepNumber}>{pad(index + 1)}</Text>
-								{steps.length > 1 ? (
-									<Pressable
-										onPress={() => removeStep(index)}
-										hitSlop={8}
-										accessibilityRole='button'
-										accessibilityLabel={`Հեռացնել քայլ ${index + 1}`}>
-										<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
-									</Pressable>
-								) : null}
+								<ItemControls
+									index={index}
+									count={steps.length}
+									onMove={moveStep}
+									onRemove={removeStep}
+									canRemove={steps.length > 1}
+									name={`քայլ ${index + 1}`}
+								/>
 							</View>
 							<TextInput
 								style={styles.input}
@@ -340,16 +375,16 @@ const RecipeFormScreen = ({ route, navigation }) => {
 						Ըստ ցանկութեան՝ խորհուրդներ, փոփոխութիւններ, պահպանում։ Տողը «•»-ով սկսիր՝ կէտանիշ լինելու համար։
 					</Text>
 					{notes.map((note, index) => (
-						<View key={index} style={styles.stepCard}>
+						<View key={note._key || index} style={styles.stepCard}>
 							<View style={styles.stepHead}>
 								<MaterialCommunityIcons name='note-text-outline' size={22} color={colors.gold} />
-								<Pressable
-									onPress={() => removeNote(index)}
-									hitSlop={8}
-									accessibilityRole='button'
-									accessibilityLabel={`Հեռացնել նշում ${index + 1}`}>
-									<MaterialCommunityIcons name='close' size={20} color={colors.muted} />
-								</Pressable>
+								<ItemControls
+									index={index}
+									count={notes.length}
+									onMove={moveNote}
+									onRemove={removeNote}
+									name={`նշում ${index + 1}`}
+								/>
 							</View>
 							<TextInput
 								style={styles.input}
@@ -465,17 +500,28 @@ const getStyles = (colors, fonts) =>
 		ingredientRow: {
 			flexDirection: 'row',
 			alignItems: 'center',
-			gap: 10,
+			gap: 6,
 			paddingVertical: 8,
-			paddingHorizontal: 14,
+			paddingLeft: 12,
+			paddingRight: 4,
 			marginBottom: 8,
 			borderRadius: 14,
 			backgroundColor: colors.surface,
 		},
-		ingredientName: { flex: 1, color: colors.text, fontSize: 16, fontFamily: fonts.body },
-		amountInput: {
-			width: 110,
+		ingredientFields: { flex: 1, gap: 6 },
+		ingredientNameInput: {
 			height: 40,
+			borderRadius: 10,
+			paddingHorizontal: 10,
+			fontSize: 16,
+			fontWeight: '600',
+			color: colors.text,
+			backgroundColor: colors.sunk,
+			fontFamily: fonts.body,
+		},
+		amountInput: {
+			paddingVertical: 9,
+			textAlignVertical: 'top',
 			borderRadius: 10,
 			paddingHorizontal: 10,
 			fontSize: 15,
